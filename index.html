@@ -1,0 +1,2426 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Auditor Pró</title>
+<meta name="description" content="Auditor Pró — vistorias fotográficas, checklists e laudos com data e hora, direto do celular.">
+<!-- ===== CONFIGURAÇÃO DE APP (PWA) — ANDROID E iOS ===== -->
+<meta name="application-name" content="Auditor Pró">
+<meta name="theme-color" id="metaThemeColor" content="#2563eb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Auditor Pró">
+<meta name="format-detection" content="telephone=no">
+<!-- manifest.json e ícones: se existirem na mesma pasta são usados; se não, o app gera tudo sozinho -->
+<link rel="manifest" id="manifestLink" href="manifest.json">
+<link rel="apple-touch-icon" id="appleIconLink" sizes="180x180" href="">
+<link rel="icon" id="faviconLink" type="image/png" href="">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script>
+/* =========================================================
+   INICIALIZAÇÃO PWA (roda cedo para não perder eventos)
+   ========================================================= */
+(function(){
+  window.__pwa = { prompt:null, instalado:false, icones:null, manifestInline:null };
+  window.addEventListener("beforeinstallprompt",function(e){
+    e.preventDefault();
+    window.__pwa.prompt = e;
+    document.dispatchEvent(new CustomEvent("pwa:atualizou"));
+  });
+  window.addEventListener("appinstalled",function(){
+    window.__pwa.prompt = null;
+    window.__pwa.instalado = true;
+    document.dispatchEvent(new CustomEvent("pwa:atualizou"));
+  });
+  function desenharIcone(t){
+    const c = document.createElement("canvas");
+    c.width = c.height = t;
+    const ctx = c.getContext("2d");
+    const g = ctx.createLinearGradient(0,0,t,t);
+    g.addColorStop(0,"#3b82f6");
+    g.addColorStop(1,"#1e3a8a");
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,t,t);
+    ctx.fillStyle = "rgba(255,255,255,.08)";
+    ctx.beginPath(); ctx.arc(t*.5,t*.5,t*.42,0,Math.PI*2); ctx.fill();
+    const s = t*.56, w = s*.82, cx = t/2, top = t/2 - s/2;
+    ctx.beginPath();
+    ctx.moveTo(cx - w/2, top + s*.12);
+    ctx.quadraticCurveTo(cx, top - s*.02, cx + w/2, top + s*.12);
+    ctx.lineTo(cx + w/2, top + s*.52);
+    ctx.quadraticCurveTo(cx + w/2, top + s*.85, cx, top + s);
+    ctx.quadraticCurveTo(cx - w/2, top + s*.85, cx - w/2, top + s*.52);
+    ctx.closePath();
+    ctx.shadowColor = "rgba(0,0,0,.25)"; ctx.shadowBlur = t*.04; ctx.shadowOffsetY = t*.02;
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.strokeStyle = "#2563eb";
+    ctx.lineWidth = s*.13;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - w*.26, top + s*.50);
+    ctx.lineTo(cx - w*.06, top + s*.68);
+    ctx.lineTo(cx + w*.30, top + s*.32);
+    ctx.stroke();
+    return c.toDataURL("image/png");
+  }
+  try{
+    const i180 = desenharIcone(180), i192 = desenharIcone(192), i512 = desenharIcone(512);
+    window.__pwa.icones = {i180,i192,i512};
+    document.getElementById("appleIconLink").href = i180;
+    document.getElementById("faviconLink").href = i192;
+    window.__pwa.manifestInline = function(){
+      if(!/^https?:$/.test(location.protocol)) return null;
+      const pasta = location.origin + location.pathname.replace(/[^/]*$/,"");
+      const manifest = {
+        id: pasta,
+        name:"Auditor Pró — Vistorias e Laudos",
+        short_name:"Auditor Pró",
+        description:"Vistorias fotográficas, checklists e laudos com data e hora.",
+        lang:"pt-BR",
+        start_url: location.origin + location.pathname,
+        scope: pasta,
+        display:"standalone",
+        orientation:"portrait",
+        background_color:"#0f172a",
+        theme_color:"#2563eb",
+        icons:[
+          {src:i192,sizes:"192x192",type:"image/png",purpose:"any"},
+          {src:i512,sizes:"512x512",type:"image/png",purpose:"any"},
+          {src:i512,sizes:"512x512",type:"image/png",purpose:"maskable"}
+        ]
+      };
+      return "data:application/manifest+json,"+encodeURIComponent(JSON.stringify(manifest));
+    };
+  }catch(e){}
+})();
+</script>
+<style>
+:root{
+  --bg:#f1f5f9;
+  --surface:#ffffff;
+  --surface2:#f8fafc;
+  --primary:#2563eb;
+  --primary-dark:#1d4ed8;
+  --success:#16a34a;
+  --danger:#dc2626;
+  --warning:#d97706;
+  --text:#0f172a;
+  --muted:#64748b;
+  --border:#cbd5e1;
+  --font-size:16px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+body.dark{
+  --bg:#020617;
+  --surface:#0f172a;
+  --surface2:#1e293b;
+  --text:#f1f5f9;
+  --muted:#94a3b8;
+  --border:#475569;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:var(--font-size);-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  font-family:"Segoe UI",Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+  overscroll-behavior-y:contain;
+}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;touch-action:manipulation}
+input,textarea,select{
+  width:100%;
+  padding:10px 12px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface);
+  color:var(--text);
+}
+textarea{resize:vertical;line-height:1.45}
+input:focus,textarea:focus,select:focus{
+  outline:2px solid #60a5fa;
+  border-color:var(--primary);
+}
+.hidden{display:none!important}
+/* ESTRUTURA GERAL */
+.app{min-height:100vh;display:flex}
+.sidebar{
+  width:250px;
+  flex-shrink:0;
+  background:#0f172a;
+  color:#fff;
+  padding:16px;
+  padding-top:calc(16px + var(--safe-top));
+  padding-bottom:calc(16px + var(--safe-bottom));
+  position:fixed;
+  inset:0 auto 0 0;
+  overflow-y:auto;
+  z-index:100;
+}
+.logo{font-size:22px;font-weight:800;margin-bottom:18px}
+.menu{
+  width:100%;
+  border:0;
+  background:transparent;
+  color:#cbd5e1;
+  padding:11px 12px;
+  border-radius:8px;
+  text-align:left;
+  margin:2px 0;
+}
+.menu:hover,.menu.active{background:#1e293b;color:#fff}
+.menu.active{background:var(--primary)}
+.menu.new{
+  background:var(--primary);
+  color:#fff;
+  font-weight:800;
+  margin-bottom:8px;
+  text-align:center;
+}
+.menu.install{
+  border:1px dashed #22c55e;
+  color:#bbf7d0;
+  font-weight:700;
+  margin-bottom:12px;
+}
+.menu.install.active{background:#166534;color:#fff;border-style:solid}
+.menu-title{
+  color:#64748b;
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:1px;
+  margin:17px 8px 6px;
+}
+.sidebar-bottom{margin-top:18px;border-top:1px solid #334155;padding-top:8px}
+.main{flex:1;min-width:0;margin-left:250px}
+.topbar{
+  min-height:68px;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  padding:14px 22px;
+  padding-top:calc(14px + var(--safe-top));
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  position:sticky;
+  top:0;
+  z-index:30;
+}
+.topbar h1{font-size:20px}
+.mobile-menu{display:none}
+.workspace{width:100%;max-width:1050px;margin:auto;padding:22px;padding-bottom:calc(22px + var(--safe-bottom))}
+/* CONTAINER DO APP */
+.phone{
+  width:100%;
+  max-width:520px;
+  margin:0 auto;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:16px;
+  box-shadow:0 8px 32px rgba(0,0,0,.08);
+  overflow:hidden;
+}
+.phone.wide{max-width:900px}
+.header{
+  background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+  color:#fff;
+  padding:22px;
+  text-align:center;
+}
+.header h1{font-size:22px;margin-bottom:6px}
+.content{padding:18px}
+/* COMPONENTES */
+.card{
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:16px;
+  margin-bottom:14px;
+  background:var(--surface);
+}
+.card h3{margin-bottom:9px}
+.muted{color:var(--muted);font-size:13px;line-height:1.5}
+.btn{
+  border:0;
+  border-radius:8px;
+  background:var(--primary);
+  color:#fff;
+  padding:11px 14px;
+  font-weight:700;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  text-decoration:none;
+}
+.btn:hover{background:var(--primary-dark)}
+.btn.secondary{
+  background:var(--surface2);
+  color:var(--text);
+  border:1px solid var(--border);
+}
+.btn.green{background:var(--success)}
+.btn.red{background:var(--danger)}
+.btn.full{width:100%;margin-top:10px}
+.btn.big{font-size:18px;padding:16px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.form-group{margin-bottom:14px}
+.form-group label{
+  display:block;
+  font-size:13px;
+  font-weight:700;
+  margin-bottom:6px;
+}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:14px;
+}
+.kpi{font-size:29px;font-weight:800;margin-top:6px}
+.badge{
+  display:inline-block;
+  padding:4px 9px;
+  border-radius:99px;
+  background:#dbeafe;
+  color:#1d4ed8;
+  font-size:12px;
+  font-weight:700;
+}
+.badge.ok{background:#dcfce7;color:#166534}
+.badge.warn{background:#fef3c7;color:#92400e}
+.list-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  padding:13px 0;
+  border-bottom:1px solid var(--border);
+  flex-wrap:wrap;
+}
+.trash{
+  width:38px;
+  height:38px;
+  flex-shrink:0;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface2);
+  font-size:18px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+/* TELA DE HUMOR (1 A 10) */
+.mood-screen{text-align:center}
+.mood-row{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:10px;
+  margin:22px 0;
+}
+.mood-btn{
+  min-height:58px;
+  border-radius:12px;
+  border:3px solid transparent;
+  background:var(--surface2);
+  color:var(--text);
+  font-size:25px;
+}
+.mood-btn small{display:block;font-size:11px;font-weight:800;margin-top:2px}
+.mood-btn.selected{transform:scale(1.05)}
+/* ABAS DE PÁGINAS */
+.page-tabs{
+  display:flex;
+  gap:7px;
+  overflow-x:auto;
+  padding:4px 1px 12px;
+}
+.page-tab{
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface);
+  color:var(--text);
+  padding:8px 11px;
+  font-size:12px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.page-tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.record-head{display:flex;align-items:flex-end;gap:9px;margin-bottom:12px}
+.record-head>div{flex:1}
+/* QUADRADO ÚNICO DA FOTO + DESCRIÇÃO AO LADO */
+.photo-desc-layout{
+  display:grid;
+  grid-template-columns:135px 1fr;
+  gap:12px;
+  align-items:stretch;
+}
+.single-photo-box{
+  width:135px;
+  min-height:135px;
+  border:2px dashed var(--border);
+  border-radius:12px;
+  background:var(--surface2);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:8px;
+  cursor:pointer;
+  position:relative;
+  overflow:hidden;
+  transition:.2s;
+}
+.single-photo-box:hover{
+  border-color:var(--primary);
+  background:#eff6ff;
+}
+.single-photo-box img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  position:absolute;
+  inset:0;
+}
+.single-photo-box .change-tag{
+  position:absolute;
+  bottom:0;
+  left:0;
+  right:0;
+  background:rgba(15,23,42,.75);
+  color:#fff;
+  font-size:10px;
+  padding:4px;
+  font-weight:700;
+}
+.desc-side{
+  display:flex;
+  flex-direction:column;
+}
+.desc-side textarea{
+  flex:1;
+  min-height:95px;
+}
+.photo-time{font-size:11px;color:var(--muted);margin-top:6px}
+.description-history{margin-top:10px}
+.description-history-title{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.description-history-list{display:flex;gap:6px;flex-wrap:wrap}
+.description-history-button{
+  max-width:100%;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface2);
+  color:var(--text);
+  padding:7px 10px;
+  font-size:12px;
+  line-height:1.35;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+.description-history-button:hover{border-color:var(--primary);color:var(--primary)}
+/* RELATÓRIO */
+.report-photo-row{
+  display:grid;
+  grid-template-columns:150px 1fr;
+  gap:12px;
+  margin-top:12px;
+}
+.report-photo-row img{
+  width:150px;
+  height:130px;
+  object-fit:cover;
+  border-radius:8px;
+}
+.report-print-title{display:none}
+.report-record{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
+.report-record-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.report-image{min-width:0}
+.report-share{
+  border-top:1px solid var(--border);
+  padding-top:16px;
+  margin-top:16px;
+}
+.correction-entry{border-top:1px solid var(--border);padding-top:14px;margin-top:14px}
+.correction-note{min-height:90px;margin-top:8px}
+.signature{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:12px;
+  margin-top:12px;
+}
+.report-actions{
+  display:flex;
+  justify-content:center;
+  gap:9px;
+  flex-wrap:wrap;
+  padding-top:20px;
+  margin-top:20px;
+  border-top:2px solid var(--border);
+}
+/* TELA DE INSTALAÇÃO */
+.install-status{
+  border-radius:14px;
+  padding:18px;
+  color:#fff;
+  margin-bottom:14px;
+  display:flex;
+  gap:14px;
+  align-items:flex-start;
+}
+.install-status .ico{font-size:34px;line-height:1}
+.install-status h2{font-size:19px;margin-bottom:4px}
+.install-status p{font-size:14px;line-height:1.5;opacity:.95}
+.install-status .btn{background:#fff;color:#1d4ed8;margin-top:12px}
+.install-status .btn:hover{background:#eff6ff}
+.steps{list-style:none;counter-reset:passo;margin-top:6px}
+.steps li{
+  counter-increment:passo;
+  display:flex;
+  gap:12px;
+  padding:10px 0;
+  border-bottom:1px solid var(--border);
+  line-height:1.5;
+  font-size:14px;
+}
+.steps li:last-child{border-bottom:0}
+.step-num{
+  width:28px;height:28px;flex-shrink:0;
+  border-radius:50%;
+  background:var(--primary);
+  color:#fff;
+  font-weight:800;
+  font-size:13px;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.step-num::before{content:counter(passo)}
+.steps b{font-weight:800}
+.file-row{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;
+}
+.file-row:last-child{border-bottom:0}
+.file-row code{
+  background:var(--surface2);border:1px solid var(--border);
+  padding:3px 8px;border-radius:6px;font-size:13px;
+}
+.qr-box{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.qr-box img{width:150px;height:150px;border-radius:10px;border:1px solid var(--border);background:#fff}
+.link-box{
+  flex:1;min-width:200px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:8px;padding:10px 12px;font-size:13px;word-break:break-all;
+}
+.tip{
+  background:#eff6ff;border-left:4px solid var(--primary);
+  padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.5;margin-top:12px;color:#1e3a8a;
+}
+body.dark .tip{background:#1e293b;color:#bfdbfe}
+@media(max-width:800px){
+  .sidebar{transform:translateX(-100%);transition:.2s}
+  .sidebar.open{transform:translateX(0)}
+  .main{margin-left:0}
+  .mobile-menu{display:inline-flex}
+  .workspace{padding:12px;padding-bottom:calc(12px + var(--safe-bottom))}
+  .topbar{padding:12px;padding-top:calc(12px + var(--safe-top))}
+  .topbar h1{font-size:17px}
+  .phone{border-radius:12px}
+  .photo-desc-layout{grid-template-columns:115px 1fr;gap:10px}
+  .single-photo-box{width:115px;min-height:120px}
+  .install-status{flex-direction:column}
+}
+@page{size:A4 portrait;margin:12mm}
+@media print{
+  .sidebar,.topbar,.no-print{display:none!important}
+  .app{display:block!important}
+  .main{width:100%;margin:0}
+  .workspace{max-width:100%;padding:0}
+  .phone{width:100%;max-width:100%;border:0;border-radius:0;box-shadow:none;overflow:visible}
+  .content{padding:0!important}
+  .card{background:#fff!important;color:#111!important;border-color:#cbd5e1!important;border-radius:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
+  .report-document>.card{padding:4mm;margin-bottom:4mm}
+  .report-print-title{display:block!important;margin:0 0 5mm;padding-bottom:3mm;border-bottom:2px solid #2563eb}
+  .report-print-title h1{font-size:18pt;margin-bottom:2mm}
+  .report-print-title p,.report-document p{font-size:9.5pt;line-height:1.4;overflow-wrap:anywhere}
+  .report-page-section{break-inside:auto!important;page-break-inside:auto!important;padding:2mm 0!important;border:0!important}
+  .report-page-section>h3{break-after:avoid-page;page-break-after:avoid}
+  .report-record{break-inside:avoid!important;page-break-inside:avoid!important;padding:4mm 0 1mm;margin:0}
+  .report-record-heading{break-after:avoid-page;page-break-after:avoid}
+  .report-photo-row{display:flex!important;align-items:flex-start;gap:5mm;break-inside:avoid!important;page-break-inside:avoid!important;margin-top:3mm}
+  .report-image{width:40mm;flex:0 0 40mm;break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-photo-row img{display:block;width:40mm;height:34mm;max-width:100%;object-fit:contain;border-radius:0;break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-photo-row>div:last-child{flex:1;min-width:0}
+  .report-meta,.signature{break-inside:avoid!important;page-break-inside:avoid!important}
+  .report-document .badge{border:1px solid #94a3b8;background:#f1f5f9!important;color:#111!important}
+  .correction-entry{break-inside:avoid!important;page-break-inside:avoid!important}
+  body{background:#fff!important;color:#000!important;font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <div class="logo">🛡️ Auditor Pró</div>
+  <button class="menu new" onclick="novaVistoria()">＋ NOVA VISTORIA</button>
+  <button class="menu install" data-view="instalar" onclick="navigate('instalar')">📲 Instalar no Celular</button>
+  <button class="menu active" data-view="painel" onclick="navigate('painel')">📊 Painel</button>
+  <button class="menu" data-view="agenda" onclick="navigate('agenda')">📅 Agenda</button>
+  <button class="menu" data-view="auditorias" onclick="navigate('auditorias')">📋 Auditorias Feitas</button>
+  <button class="menu" data-view="acoes" onclick="navigate('acoes')">🛠️ Ações Corretivas</button>
+  <div class="menu-title">GESTÃO</div>
+  <button class="menu" data-view="checklists" onclick="navigate('checklists')">📝 Checklists</button>
+  <button class="menu" data-view="locais" onclick="navigate('locais')">🏢 Locais / Setores</button>
+  <button class="menu" data-view="relatorios" onclick="navigate('relatorios')">📈 Relatórios</button>
+  <div class="sidebar-bottom">
+    <button class="menu" data-view="equipe" onclick="navigate('equipe')">👥 Equipe e Permissões</button>
+    <button class="menu" data-view="config" onclick="navigate('config')">⚙️ Configurações</button>
+  </div>
+</aside>
+<main class="main">
+  <header class="topbar no-print">
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="btn secondary mobile-menu" onclick="toggleMenu()">☰</button>
+      <h1 id="pageTitle">Painel Geral</h1>
+    </div>
+    <span class="muted">Matrícula padrão: 00123</span>
+  </header>
+  <div class="workspace">
+    <div class="phone" id="phone">
+      <div id="appContent"></div>
+    </div>
+  </div>
+</main>
+</div>
+<!-- INPUT ÚNICO: no celular abre automaticamente a escolha entre Câmera e Galeria -->
+<input type="file" id="photoInput" accept="image/*" class="hidden">
+<!-- INPUT PARA RESTAURAR BACKUP -->
+<input type="file" id="backupInput" accept="application/json,.json" class="hidden" onchange="importarDados(this)">
+<!-- Seleciona o PDF salvo para enviar pelo compartilhamento nativo do aparelho -->
+<input type="file" id="pdfShareInput" accept="application/pdf,.pdf" class="hidden" onchange="compartilharArquivoPDF(this)">
+<script>
+/* =========================================================
+   BANCO DE DADOS LOCAL
+   ========================================================= */
+const STORAGE_KEY = "auditpro_final_v3";
+const clonar = (obj)=> (typeof structuredClone==="function") ? structuredClone(obj) : JSON.parse(JSON.stringify(obj));
+const defaultDB = {
+  auditorias:[],
+  acoes:[],
+  agenda:[],
+  historicoDescricoes:[],
+  checklists:[
+    {id:"chk_foto",nome:"Vistoria fotográfica livre"},
+    {id:"chk_rotina",nome:"Inspeção de rotina e organização"}
+  ],
+  locais:["Almoxarife Central","Pátio Ferroviário","Terminal Marítimo"],
+  tipos:["Vistoria fotográfica","Inspeção de rotina","Passagem de turno","Descarregamento de trem","Carregamento de navio"],
+  descricoes:[
+    "Copo vazio",
+    "Copo enchendo",
+    "Copo cheio",
+    "Copo rachado",
+    "Copo limpo",
+    "Navio limpo",
+    "Navio sujo",
+    "Trem descarregado",
+    "Trem carregado",
+    "Máquina funcionando",
+    "Máquina parada",
+    "Item em boas condições",
+    "Necessita manutenção"
+  ],
+  equipe:[
+    {
+      matricula:"00123",
+      nome:"Funcionário Teste",
+      cargo:"Auditor / Vistoriador",
+      podeLaudo:true,
+      ativo:true
+    },
+    {
+      matricula:"00001",
+      nome:"Gerente Geral",
+      cargo:"Gerente Administrador",
+      podeLaudo:true,
+      ativo:true
+    }
+  ],
+  configuracoes:{
+    fonte:16,
+    escuro:false
+  }
+};
+function descricoesUnicas(lista){
+  const resultado = [];
+  (Array.isArray(lista) ? lista : []).forEach(valor=>{
+    if(valor==null) return;
+    const texto = String(valor ?? "").trim();
+    if(texto.length<3) return;
+    const existente = resultado.findIndex(item=>item.toLowerCase()===texto.toLowerCase());
+    if(existente>=0) resultado.splice(existente,1);
+    resultado.push(texto);
+  });
+  return resultado.slice(-30);
+}
+function loadDB(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if(!saved) return clonar(defaultDB);
+    const descricoesAntigas = [];
+    (Array.isArray(saved.auditorias) ? saved.auditorias : []).forEach(a=>{
+      if(!a || !Array.isArray(a.paginas)) return;
+      a.paginas.forEach(pagina=>{
+        if(!pagina || !Array.isArray(pagina.blocos)) return;
+        pagina.blocos.forEach(bloco=>{
+          if(bloco) descricoesAntigas.push(bloco.desc);
+        });
+      });
+    });
+    const sugestoesPadrao = new Set(defaultDB.descricoes.map(d=>d.toLowerCase()));
+    const descricoesPersonalizadas = (Array.isArray(saved.descricoes) ? saved.descricoes : [])
+      .filter(d=>!sugestoesPadrao.has(String(d).toLowerCase()));
+    return {
+      ...clonar(defaultDB),
+      ...saved,
+      historicoDescricoes:descricoesUnicas([
+        ...descricoesAntigas,
+        ...descricoesPersonalizadas,
+        ...(Array.isArray(saved.historicoDescricoes) ? saved.historicoDescricoes : [])
+      ]),
+      configuracoes:{
+        ...defaultDB.configuracoes,
+        ...(saved.configuracoes || {})
+      }
+    };
+  }catch(e){
+    return clonar(defaultDB);
+  }
+}
+let db = loadDB();
+let humorSelecionado = 0;
+let dadosAuditoria = null;
+let paginaAtual = 0;
+let fotoDestino = null;
+let currentView = "painel";
+let pdfShareId = null;
+let pdfShareFile = null;
+const appContent = document.getElementById("appContent");
+function saveDB(){
+  try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(db));
+    if (window.salvarNaNuvem) window.salvarNaNuvem(db);
+    return true;
+  }catch(e){
+    alert("O armazenamento do navegador está cheio. Exclua testes antigos em Configurações.");
+    return false;
+  }
+}
+function uid(prefix="id"){
+  return prefix+"_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+}
+function esc(value){
+  return String(value ?? "")
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;")
+    .replace(/'/g,"&#039;");
+}
+function dataHora(valor=new Date()){
+  const data = valor instanceof Date ? valor : new Date(valor);
+  if(isNaN(data)) return "Não informada";
+  return data.toLocaleDateString("pt-BR")+" "+data.toLocaleTimeString("pt-BR");
+}
+function applySettings(){
+  document.documentElement.style.setProperty(
+    "--font-size",
+    (db.configuracoes.fonte || 16)+"px"
+  );
+  document.body.classList.toggle("dark",!!db.configuracoes.escuro);
+  const meta = document.getElementById("metaThemeColor");
+  if(meta) meta.setAttribute("content", db.configuracoes.escuro ? "#0f172a" : "#2563eb");
+}
+function toggleMenu(){
+  document.getElementById("sidebar").classList.toggle("open");
+}
+function setTitle(title){
+  document.getElementById("pageTitle").textContent = title;
+  document.getElementById("sidebar").classList.remove("open");
+  window.scrollTo(0,0);
+}
+function setWide(wide){
+  document.getElementById("phone").classList.toggle("wide",wide);
+}
+/* =========================================================
+   NAVEGAÇÃO DO MENU LATERAL
+   ========================================================= */
+function navigate(view){
+  currentView = view;
+  document.querySelectorAll(".menu[data-view]").forEach(button=>{
+    button.classList.toggle("active",button.dataset.view===view);
+  });
+  if(view==="painel") renderPainel();
+  if(view==="agenda") renderAgenda();
+  if(view==="auditorias") renderAuditorias();
+  if(view==="acoes") renderAcoes();
+  if(view==="checklists") renderChecklists();
+  if(view==="locais") renderLocais();
+  if(view==="relatorios") renderRelatorios();
+  if(view==="equipe") renderEquipe();
+  if(view==="config") renderConfig();
+  if(view==="instalar") renderInstalar();
+}
+/* =========================================================
+   PAINEL GERAL
+   ========================================================= */
+function renderPainel(){
+  setWide(true);
+  setTitle("📊 Painel Geral");
+  const fotos = db.auditorias.reduce(
+    (total,a)=>total+(a.totalFotos || 0),0
+  );
+  const pendentes = db.acoes.filter(a=>a.status!=="Concluída").length;
+  const d = infoDispositivo();
+  appContent.innerHTML = `
+    <div class="content">
+      ${
+        d.standalone ? "" : `
+        <div class="card" style="border-color:#22c55e;background:linear-gradient(135deg,rgba(34,197,94,.12),var(--surface))">
+          <h3>📲 Testar no celular como aplicativo</h3>
+          <p class="muted">Instale o Auditor Pró na tela inicial do Android ou do iPhone: ícone próprio, tela cheia, câmera e dados salvos no aparelho — sem loja de aplicativos.</p>
+          <div class="actions">
+            ${d.prompt ? `<button class="btn green" onclick="instalarAgora()">📲 Instalar agora</button>` : ""}
+            <button class="btn ${d.prompt?"secondary":""}" onclick="navigate('instalar')">Ver como instalar →</button>
+          </div>
+        </div>`
+      }
+      <div class="grid">
+        <div class="card">
+          <div class="muted">Auditorias realizadas</div>
+          <div class="kpi">${db.auditorias.length}</div>
+        </div>
+        <div class="card">
+          <div class="muted">Fotografias documentadas</div>
+          <div class="kpi">${fotos}</div>
+        </div>
+        <div class="card">
+          <div class="muted">Ações pendentes</div>
+          <div class="kpi">${pendentes}</div>
+        </div>
+        <div class="card">
+          <div class="muted">Equipe cadastrada</div>
+          <div class="kpi">${db.equipe.length}</div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Iniciar uma nova vistoria</h3>
+        <p class="muted">Registre como você está, preencha os dados e documente cada etapa com foto e descrição.</p>
+        <button class="btn full" onclick="novaVistoria()">＋ Nova Vistoria</button>
+      </div>
+      <div class="card">
+        <h3>Últimas auditorias</h3>
+        ${
+          db.auditorias.length===0
+          ? `<p class="muted">Nenhuma auditoria concluída ainda.</p>`
+          : db.auditorias.slice().reverse().slice(0,5).map(a=>`
+            <div class="list-row">
+              <div>
+                <b>${esc(a.tipo)}</b>
+                <div class="muted">📍 ${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))}</div>
+              </div>
+              <button class="btn secondary" onclick="abrirRelatorio('${a.id}')">Ver Laudo</button>
+            </div>
+          `).join("")
+        }
+      </div>
+    </div>
+  `;
+}
+/* =========================================================
+   ETAPA 1 — COMO VOCÊ ESTÁ? (1 A 10)
+   ========================================================= */
+const humores = [
+  {n:1,face:"😢",texto:"Muito triste",cor:"#b91c1c"},
+  {n:2,face:"😞",texto:"Triste",cor:"#dc2626"},
+  {n:3,face:"😖",texto:"Chateado",cor:"#ea580c"},
+  {n:4,face:"🙁",texto:"Regular",cor:"#f59e0b"},
+  {n:5,face:"😐",texto:"Neutro",cor:"#eab308"},
+  {n:6,face:"🙂",texto:"Razoável",cor:"#facc15"},
+  {n:7,face:"😊",texto:"Bem",cor:"#38bdf8"},
+  {n:8,face:"😄",texto:"Muito bem",cor:"#2563eb"},
+  {n:9,face:"😁",texto:"Animado",cor:"#22c55e"},
+  {n:10,face:"🤩",texto:"Excelente",cor:"#15803d"}
+];
+function novaVistoria(){
+  humorSelecionado = 0;
+  dadosAuditoria = null;
+  currentView = "vistoria";
+  document.querySelectorAll(".menu[data-view]").forEach(b=>b.classList.remove("active"));
+  setWide(false);
+  setTitle("Nova Vistoria — Como você está?");
+  appContent.innerHTML = `
+    <div class="content mood-screen">
+      <h2>Como você está?</h2>
+      <p class="muted">Selecione de 1 a 10 antes de iniciar</p>
+      <div class="mood-row">
+        ${humores.map(h=>`
+          <button class="mood-btn" id="mood_${h.n}"
+                  onclick="selecionarHumor(${h.n})"
+                  style="background:${h.cor}18">
+            ${h.face}
+            <small style="color:${h.cor}">${h.n}</small>
+          </button>
+        `).join("")}
+      </div>
+      <div id="humorSelecionadoTexto" class="muted">Selecione um rosto acima</div>
+      <button class="btn full" onclick="irParaDados()">
+        Continuar para Auditoria →
+      </button>
+      <button class="btn secondary full" onclick="navigate('painel')">
+        Cancelar
+      </button>
+    </div>
+  `;
+}
+function selecionarHumor(numero){
+  humorSelecionado = numero;
+  document.querySelectorAll(".mood-btn").forEach(button=>{
+    button.classList.remove("selected");
+    button.style.borderColor="transparent";
+  });
+  const humor = humores.find(h=>h.n===numero);
+  const botao = document.getElementById("mood_"+numero);
+  botao.classList.add("selected");
+  botao.style.borderColor = humor.cor;
+  document.getElementById("humorSelecionadoTexto").innerHTML =
+    `<b style="font-size:20px">${humor.face} ${numero}/10 — ${humor.texto}</b>`;
+}
+function irParaDados(){
+  if(!humorSelecionado){
+    alert("Selecione como você está antes de continuar!");
+    return;
+  }
+  setTitle("Nova Vistoria — Dados");
+  appContent.innerHTML = `
+    <div class="header">
+      <h1>Nova Auditoria</h1>
+      <p>Como está: ${humorSelecionado}/10</p>
+    </div>
+    <div class="content">
+      <div class="form-group">
+        <label>Tipo de Vistoria</label>
+        <input id="campoTipo" list="listaTipos"
+               placeholder="Ex.: Inspeção de Trem, Navio, Limpeza...">
+        <datalist id="listaTipos">
+          ${db.tipos.map(t=>`<option value="${esc(t)}">`).join("")}
+        </datalist>
+      </div>
+      <div class="form-group">
+        <label>Checklist / Modelo</label>
+        <select id="campoChecklist">
+          ${db.checklists.map(c=>`
+            <option value="${c.id}">${esc(c.nome)}</option>
+          `).join("")}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Local / Setor</label>
+        <input id="campoLocal" list="listaLocais"
+               placeholder="Ex.: Produção, Navio A, Almoxarife...">
+        <datalist id="listaLocais">
+          ${db.locais.map(l=>`<option value="${esc(l)}">`).join("")}
+        </datalist>
+      </div>
+      <div class="form-group">
+        <label>Matrícula do Funcionário</label>
+        <input id="campoMatricula" value="00123">
+        <p class="muted">O nome e o cargo sairão automaticamente no laudo final.</p>
+      </div>
+      <button class="btn full" onclick="iniciarAuditoria()">
+        Iniciar Registro →
+      </button>
+    </div>
+  `;
+}
+/* =========================================================
+   EXECUÇÃO DA VISTORIA (COM PÁGINAS E QUADRADO ÚNICO DE FOTO)
+   ========================================================= */
+function novoBloco(item=""){
+  return {
+    id:uid("reg"),
+    item:item,
+    foto:"",
+    desc:"",
+    timestamp:"",
+    status:""
+  };
+}
+function iniciarAuditoria(){
+  const tipo = document.getElementById("campoTipo").value.trim();
+  const local = document.getElementById("campoLocal").value.trim();
+  const matricula = document.getElementById("campoMatricula").value.trim();
+  const checklistId = document.getElementById("campoChecklist").value;
+  if(!tipo || !local || !matricula){
+    alert("Preencha tipo, local e matrícula.");
+    return;
+  }
+  const checklist = db.checklists.find(c=>c.id===checklistId);
+  const funcionario = db.equipe.find(f=>f.matricula===matricula);
+  if(funcionario && (!funcionario.ativo || !funcionario.podeLaudo)){
+    alert("Este funcionário está sem permissão ativa para emitir laudos.");
+    return;
+  }
+  let blocos;
+  if(checklistId==="chk_rotina"){
+    blocos = [
+      novoBloco("Limpeza e organização"),
+      novoBloco("Segurança e acessos"),
+      novoBloco("Equipamentos e EPIs")
+    ];
+  }else{
+    blocos = [novoBloco()];
+  }
+  dadosAuditoria = {
+    id:uid("aud"),
+    tipo,
+    local,
+    matricula,
+    checklistId,
+    checklistNome:checklist ? checklist.nome : "Vistoria",
+    humor:humorSelecionado,
+    iniciadoEm:new Date().toISOString(),
+    paginas:[{
+      id:uid("pag"),
+      titulo:"Página 1",
+      blocos
+    }]
+  };
+  paginaAtual = 0;
+  mostrarExecucao();
+}
+function mostrarExecucao(){
+  setWide(false);
+  setTitle("Executando Vistoria");
+  renderExecucao();
+}
+function renderExecucao(){
+  if(!dadosAuditoria) return;
+  const pagina = dadosAuditoria.paginas[paginaAtual];
+  appContent.innerHTML = `
+    <div class="header">
+      <h1>Executando Vistoria</h1>
+      <p>${esc(dadosAuditoria.tipo)} · ${esc(dadosAuditoria.local)}</p>
+    </div>
+    <div class="content">
+      <!-- ABAS DAS PÁGINAS -->
+      <div class="page-tabs">
+        ${dadosAuditoria.paginas.map((p,index)=>`
+          <button class="page-tab ${index===paginaAtual?"active":""}"
+                  onclick="mudarPagina(${index})">
+            📄 ${index+1}. ${esc(p.titulo)}
+          </button>
+        `).join("")}
+        <button class="page-tab" onclick="novaPagina()">➕ Nova Página</button>
+      </div>
+      <!-- TÍTULO DA PÁGINA ATUAL -->
+      <div class="card">
+        <div class="record-head" style="margin-bottom:0">
+          <div>
+            <label style="font-size:12px;font-weight:700">Nome desta Página / Etapa</label>
+            <input value="${esc(pagina.titulo)}"
+                   oninput="renomearPagina(this.value)"
+                   placeholder="Ex.: Etapa 1 - Copo vazio, Antes, Depois...">
+          </div>
+          <button class="trash" title="Excluir página" onclick="excluirPagina()">🗑️</button>
+        </div>
+      </div>
+      <!-- LISTA DE REGISTROS DA PÁGINA -->
+      <div id="registros">
+        ${pagina.blocos.map((bloco,index)=>renderBloco(bloco,index)).join("")}
+      </div>
+      <button class="btn green full" onclick="adicionarBloco()">
+        ➕ Adicionar Registro
+      </button>
+      <!-- BOTÃO FINALIZAR LÁ EM BAIXO -->
+      <div class="card no-print" style="margin-top:20px">
+        <button class="btn full" onclick="finalizarAuditoria()">
+          ✅ Finalizar Vistoria
+        </button>
+        <button class="btn secondary full" onclick="cancelarVistoria()">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  `;
+}
+function renderHistoricoDescricoes(blocoId){
+  const historico = (Array.isArray(db.historicoDescricoes) ? db.historicoDescricoes : [])
+    .slice(-8)
+    .reverse();
+  if(!historico.length) return "";
+  return `
+    <div class="description-history-title">Histórico de descrições · toque para reutilizar</div>
+    <div class="description-history-list">
+      ${historico.map(descricao=>`
+        <button type="button" class="description-history-button"
+          title="${esc(descricao)}"
+          onclick="usarDescricaoHistorico('${blocoId}',${esc(JSON.stringify(descricao))})">
+          ${esc(descricao)}
+        </button>
+      `).join("")}
+    </div>
+  `;
+}
+function atualizarHistoricoVisivel(){
+  document.querySelectorAll(".description-history").forEach(area=>{
+    const historico = renderHistoricoDescricoes(area.dataset.bloco);
+    area.innerHTML = historico;
+    area.classList.toggle("hidden",!historico);
+  });
+}
+function registrarDescricaoHistorico(valor){
+  const texto = String(valor ?? "").trim();
+  if(texto.length<3) return;
+  const anterior = Array.isArray(db.historicoDescricoes) ? db.historicoDescricoes : [];
+  const atualizado = descricoesUnicas([...anterior,texto]);
+  if(JSON.stringify(anterior)!==JSON.stringify(atualizado)){
+    db.historicoDescricoes = atualizado;
+  }
+  setTimeout(atualizarHistoricoVisivel,0);
+}
+function usarDescricaoHistorico(blocoId,descricao){
+  const bloco = blocoAtual(blocoId);
+  if(!bloco) return;
+  bloco.desc = descricao;
+  const textarea = document.getElementById("desc_"+blocoId);
+  if(textarea) textarea.value = descricao;
+}
+function renderBloco(bloco,index){
+  return `
+    <div class="card">
+      <!-- NOME DO ITEM ACIMA DE CADA FOTO + LIXEIRA SOZINHA -->
+      <div class="record-head">
+        <div>
+          <label style="font-size:12px;font-weight:700;color:var(--primary)">
+            📸 Registro #${index+1} — Local ou Item Vistoriado
+          </label>
+          <input value="${esc(bloco.item)}"
+                 placeholder="Ex.: Copo A, Vagão 01, Máquina 02..."
+                 oninput="atualizarBloco('${bloco.id}','item',this.value)">
+        </div>
+        <button class="trash" title="Excluir registro" onclick="removerBloco('${bloco.id}')">🗑️</button>
+      </div>
+      <!-- QUADRADO ÚNICO DA FOTO AO LADO DA DESCRIÇÃO -->
+      <div class="photo-desc-layout">
+        <div>
+          <div class="single-photo-box" onclick="clicarQuadradoFoto('${bloco.id}')">
+            ${
+              bloco.foto
+              ? `<img src="${bloco.foto}" alt="Foto">
+                 <div class="change-tag">📷 Trocar foto</div>`
+              : `<span style="font-size:28px">📷</span>
+                 <b style="font-size:13px;margin-top:4px">Foto</b>
+                 <span style="font-size:10px;color:var(--muted)">Toque p/ Câmera ou Galeria</span>`
+            }
+          </div>
+          ${bloco.timestamp ? `<div class="photo-time">📅 ${esc(bloco.timestamp)}</div>` : ""}
+        </div>
+        <div class="desc-side">
+          <textarea id="desc_${bloco.id}"
+                    placeholder="Descrição da foto..."
+                    oninput="atualizarBloco('${bloco.id}','desc',this.value)"
+                    onblur="registrarDescricaoHistorico(this.value)"
+          >${esc(bloco.desc)}</textarea>
+        </div>
+      </div>
+      <div class="description-history ${db.historicoDescricoes.length?"":"hidden"}" data-bloco="${bloco.id}">
+        ${renderHistoricoDescricoes(bloco.id)}
+      </div>
+      <div class="form-group" style="margin-top:10px;margin-bottom:0">
+        <label style="font-size:12px">Situação (opcional)</label>
+        <select onchange="atualizarBloco('${bloco.id}','status',this.value)">
+          <option value="" ${bloco.status===""?"selected":""}>Selecione uma situação</option>
+          <option value="Conforme" ${bloco.status==="Conforme"?"selected":""}>✅ Conforme</option>
+          <option value="Não Conforme" ${bloco.status==="Não Conforme"?"selected":""}>❌ Não Conforme (gera ação corretiva)</option>
+          <option value="N/A" ${bloco.status==="N/A"?"selected":""}>⚪ N/A</option>
+        </select>
+      </div>
+    </div>
+  `;
+}
+function blocoAtual(id){
+  for(const pagina of dadosAuditoria.paginas){
+    const bloco = pagina.blocos.find(b=>b.id===id);
+    if(bloco) return bloco;
+  }
+  return null;
+}
+function atualizarBloco(id,campo,valor){
+  const bloco = blocoAtual(id);
+  if(bloco) bloco[campo] = valor;
+}
+function mudarPagina(index){
+  if(!dadosAuditoria.paginas[index]) return;
+  paginaAtual = index;
+  renderExecucao();
+}
+function renomearPagina(valor){
+  dadosAuditoria.paginas[paginaAtual].titulo = valor;
+}
+function novaPagina(){
+  dadosAuditoria.paginas.push({
+    id:uid("pag"),
+    titulo:"Página "+(dadosAuditoria.paginas.length+1),
+    blocos:[novoBloco()]
+  });
+  paginaAtual = dadosAuditoria.paginas.length-1;
+  renderExecucao();
+}
+function excluirPagina(){
+  if(dadosAuditoria.paginas.length===1){
+    alert("A vistoria precisa ter pelo menos uma página.");
+    return;
+  }
+  if(!confirm("Excluir esta página?")) return;
+  dadosAuditoria.paginas.splice(paginaAtual,1);
+  paginaAtual = Math.max(0,paginaAtual-1);
+  renderExecucao();
+}
+function adicionarBloco(){
+  dadosAuditoria.paginas[paginaAtual].blocos.push(novoBloco());
+  renderExecucao();
+}
+function removerBloco(id){
+  const pagina = dadosAuditoria.paginas[paginaAtual];
+  if(pagina.blocos.length<=1){
+    alert("Mantenha pelo menos um registro nesta página.");
+    return;
+  }
+  pagina.blocos = pagina.blocos.filter(b=>b.id!==id);
+  renderExecucao();
+}
+function cancelarVistoria(){
+  if(confirm("Cancelar e descartar esta vistoria?")){
+    dadosAuditoria = null;
+    navigate("painel");
+  }
+}
+/* =========================================================
+   CLIQUE NO QUADRADO ÚNICO -> ABRE CÂMERA OU GALERIA + DATA/HORA
+   ========================================================= */
+function clicarQuadradoFoto(id){
+  fotoDestino = id;
+  const input = document.getElementById("photoInput");
+  input.value = "";
+  input.click();
+}
+document.getElementById("photoInput").addEventListener("change",function(){
+  const file = this.files && this.files[0];
+  if(file) processarFoto(file);
+});
+function processarFoto(file){
+  const destino = fotoDestino;
+  fotoDestino = null;
+  if(!destino) return;
+  const reader = new FileReader();
+  reader.onload = function(event){
+    const image = new Image();
+    image.onload = function(){
+      const bloco = blocoAtual(destino);
+      if(!bloco) return;
+      const limite = 1000;
+      let largura = image.width;
+      let altura = image.height;
+      if(largura>limite || altura>limite){
+        if(largura>altura){
+          altura = Math.round(altura*limite/largura);
+          largura = limite;
+        }else{
+          largura = Math.round(largura*limite/altura);
+          altura = limite;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = largura;
+      canvas.height = altura;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image,0,0,largura,altura);
+      const agora = new Date();
+      const textoData = dataHora(agora);
+      const carimbo = "Auditor Pró • " + textoData;
+      const faixa = Math.max(40,Math.round(altura*.075));
+      let fonte = Math.max(13,Math.round(largura*.026));
+      ctx.fillStyle="rgba(0,0,0,.75)";
+      ctx.fillRect(0,altura-faixa,largura,faixa);
+      ctx.fillStyle="#fff";
+      ctx.textBaseline="middle";
+      ctx.font="600 "+fonte+"px Arial";
+      ctx.fillText(carimbo,12,altura-faixa/2,largura-24);
+      bloco.foto = canvas.toDataURL("image/jpeg",.75);
+      bloco.timestamp = textoData;
+      renderExecucao();
+    };
+    image.src = event.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+/* =========================================================
+   FINALIZAR E GERAR LAUDO COMPLETO
+   ========================================================= */
+function blocoPreenchido(b){
+  return b.item.trim() || b.desc.trim() || b.foto || b.status;
+}
+function finalizarAuditoria(){
+  let preenchidos = 0;
+  dadosAuditoria.paginas.forEach(pagina=>{
+    pagina.blocos.forEach(bloco=>{
+      if(blocoPreenchido(bloco)) preenchidos++;
+    });
+  });
+  if(!preenchidos){
+    alert("Adicione pelo menos uma foto ou descrição antes de finalizar.");
+    return;
+  }
+  const funcionario = db.equipe.find(
+    f=>f.matricula===dadosAuditoria.matricula
+  ) || {
+    nome:"Colaborador ("+dadosAuditoria.matricula+")",
+    cargo:"Vistoriador"
+  };
+  const concluida = JSON.parse(JSON.stringify(dadosAuditoria));
+  concluida.finalizadoEm = new Date().toISOString();
+  concluida.nomeFuncionario = funcionario.nome;
+  concluida.cargoFuncionario = cargoExibicao(funcionario.cargo);
+  concluida.totalFotos = 0;
+  concluida.paginas.forEach(pagina=>{
+    pagina.blocos.forEach(bloco=>{
+      if(bloco.foto) concluida.totalFotos++;
+      const descLimpa = bloco.desc.trim();
+      if(descLimpa.length > 2){
+        if(!db.descricoes.some(d=>d.toLowerCase()===descLimpa.toLowerCase())){
+          db.descricoes.push(descLimpa);
+        }
+        db.historicoDescricoes = descricoesUnicas([
+          ...(db.historicoDescricoes || []),
+          descLimpa
+        ]);
+      }
+      if(bloco.status==="Não Conforme"){
+        db.acoes.push({
+          id:uid("acao"),
+          auditoriaId:concluida.id,
+          titulo:"Corrigir: "+(bloco.item || "Item vistoriado"),
+          descricao:bloco.desc || "Não conforme identificado na vistoria",
+          local:concluida.local,
+          status:"Aberta",
+          criadoEm:concluida.finalizadoEm
+        });
+      }
+    });
+  });
+  if(!db.tipos.includes(concluida.tipo)) db.tipos.push(concluida.tipo);
+  if(!db.locais.includes(concluida.local)) db.locais.push(concluida.local);
+  db.auditorias.push(concluida);
+  saveDB();
+  dadosAuditoria = null;
+  abrirRelatorio(concluida.id);
+}
+function renderAuditorias(){
+  setWide(true);
+  setTitle("📋 Auditorias Feitas");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Histórico de Laudos e Auditorias</h3>
+        ${
+          db.auditorias.length===0
+          ? `<p class="muted">Nenhuma auditoria finalizada.</p>`
+          : db.auditorias.slice().reverse().map(a=>`
+            <div class="list-row">
+              <div>
+                <b>${esc(a.tipo)}</b>
+                <div class="muted">
+                  📍 ${esc(a.local)} · ${esc(dataHora(a.finalizadoEm))}<br>
+                  👤 ${esc(a.nomeFuncionario)} (${esc(cargoExibicao(a.cargoFuncionario))}) · 📷 ${a.totalFotos} foto(s)
+                </div>
+              </div>
+              <button class="btn" onclick="abrirRelatorio('${a.id}')">
+                Abrir Laudo
+              </button>
+            </div>
+          `).join("")
+        }
+      </div>
+    </div>
+  `;
+}
+function abrirRelatorio(id){
+  const auditoria = db.auditorias.find(a=>a.id===id);
+  if(!auditoria) return navigate("auditorias");
+  setWide(true);
+  setTitle("📄 Laudo da Vistoria");
+  const humor = humores.find(h=>h.n===auditoria.humor);
+  const botoesCompartilhar = auditoria.pdfSalvoEm ? `
+    <div class="report-share no-print">
+      <p class="muted">PDF marcado como salvo em ${esc(dataHora(auditoria.pdfSalvoEm))}. Agora você pode enviá-lo pelo menu de compartilhamento do aparelho.</p>
+      <div class="actions">
+        <button class="btn" onclick="selecionarPDFParaCompartilhar('${auditoria.id}')">📎 Escolher PDF e compartilhar</button>
+        <button class="btn secondary" onclick="compartilharWhatsApp('${auditoria.id}')">📱 WhatsApp (resumo)</button>
+        <button class="btn secondary" onclick="compartilharEmail('${auditoria.id}')">✉️ E-mail (resumo)</button>
+      </div>
+      <div id="pdfShareReady" style="margin-top:10px"></div>
+      <p class="muted" style="margin-top:8px">Ao compartilhar o arquivo PDF, o Android ou iPhone mostra os aplicativos compatíveis instalados, como WhatsApp, e-mail e leitores de PDF.</p>
+    </div>` : "";
+  appContent.innerHTML = `
+    <div class="header no-print">
+      <h1>📄 Laudo da Vistoria</h1>
+      <p>Confira o documento antes de salvar em PDF</p>
+    </div>
+    <div class="content report-document">
+      <div class="report-print-title">
+        <h1>Laudo de Vistoria</h1>
+        <p>Auditor Pró · Documento de auditoria</p>
+      </div>
+      <div class="card report-meta">
+        <h2>${esc(auditoria.tipo)}</h2>
+        <p><b>Local / Setor:</b> ${esc(auditoria.local)}</p>
+        <p><b>Modelo:</b> ${esc(auditoria.checklistNome)}</p>
+        <p><b>Início:</b> ${esc(dataHora(auditoria.iniciadoEm))}</p>
+        <p><b>Conclusão:</b> ${esc(dataHora(auditoria.finalizadoEm))}</p>
+      </div>
+      <!-- COMO ESTOU DO COLABORADOR + DADOS -->
+      <div class="card report-meta">
+        <h3>Dados do Colaborador Responsável</h3>
+        <div class="signature">
+          <div><span class="muted">Nome</span><br><b>${esc(auditoria.nomeFuncionario)}</b></div>
+          <div><span class="muted">Cargo / Função</span><br><b>${esc(cargoExibicao(auditoria.cargoFuncionario))}</b></div>
+          <div><span class="muted">Matrícula</span><br><b>${esc(auditoria.matricula)}</b></div>
+          <div>
+            <span class="muted">Como Estou (Bem-estar)</span><br>
+            <b>${humor ? humor.face+" "+humor.n+"/10 ("+humor.texto+")" : auditoria.humor+"/10"}</b>
+          </div>
+        </div>
+      </div>
+      ${auditoria.paginas.map((pagina,index)=>`
+        <div class="card report-page-section">
+          <h3 style="color:var(--primary)">📑 ${esc(pagina.titulo || ("Página "+(index+1)))}</h3>
+          ${pagina.blocos.map((bloco,bIdx)=>`
+            <article class="report-record">
+              <div class="report-record-heading">
+              <b>${esc(bloco.item || ("Registro #"+(bIdx+1)))}</b>
+              ${bloco.status ? `<span class="badge" style="margin-left:8px">${esc(bloco.status)}</span>` : ""}
+              </div>
+              <div class="report-photo-row">
+                <div class="report-image">
+                  ${
+                    bloco.foto
+                    ? `<img src="${bloco.foto}" alt="Foto">`
+                    : `<div class="muted">Sem foto</div>`
+                  }
+                </div>
+                <div>
+                  <p style="white-space:pre-wrap;font-weight:600">${esc(bloco.desc || "Sem descrição")}</p>
+                  ${bloco.timestamp ? `<p class="muted" style="margin-top:6px">📅 ${esc(bloco.timestamp)}</p>` : ""}
+                </div>
+              </div>
+            </article>
+          `).join("")}
+        </div>
+      `).join("")}
+      <div class="report-actions no-print">
+        <button class="btn green" onclick="salvarPDFLaudo('${auditoria.id}')">💾 Salvar PDF</button>
+        <button class="btn secondary" onclick="navigate('auditorias')">← Voltar</button>
+      </div>
+      ${botoesCompartilhar}
+    </div>
+  `;
+}
+function salvarPDFLaudo(id){
+  const auditoria = db.auditorias.find(a=>a.id===id);
+  if(!auditoria) return;
+  const aposImprimir = ()=>{
+    setTimeout(()=>{
+      const atual = db.auditorias.find(a=>a.id===id);
+      if(!atual) return;
+      if(confirm("Você conseguiu salvar o laudo em PDF? Ao confirmar, as opções para compartilhar serão liberadas.")){
+        atual.pdfSalvoEm = new Date().toISOString();
+        saveDB();
+        abrirRelatorio(id);
+      }
+    },150);
+  };
+  window.addEventListener("afterprint",aposImprimir,{once:true});
+  window.print();
+}
+function selecionarPDFParaCompartilhar(id){
+  const auditoria = db.auditorias.find(a=>a.id===id);
+  if(!auditoria || !auditoria.pdfSalvoEm){
+    alert("Salve o laudo em PDF antes de compartilhar.");
+    return;
+  }
+  pdfShareId = id;
+  pdfShareFile = null;
+  const area = document.getElementById("pdfShareReady");
+  if(area) area.innerHTML = "";
+  const input = document.getElementById("pdfShareInput");
+  input.value = "";
+  input.click();
+}
+async function compartilharArquivoPDF(input){
+  const file = input.files && input.files[0];
+  input.value = "";
+  pdfShareFile = null;
+  const area = document.getElementById("pdfShareReady");
+  if(area) area.innerHTML = "";
+  if(!file || !pdfShareId) return;
+  const auditoria = db.auditorias.find(a=>a.id===pdfShareId);
+  if(!auditoria || !auditoria.pdfSalvoEm) return;
+  if(file.type!=="application/pdf" && !/\.pdf$/i.test(file.name)){
+    alert("Selecione o arquivo PDF salvo para este laudo.");
+    return;
+  }
+  if(!navigator.share || (navigator.canShare && !navigator.canShare({files:[file]}))){
+    alert("Este navegador não compartilha arquivos diretamente. Abra o PDF em Downloads/Arquivos e use o botão Compartilhar do próprio aparelho.");
+    return;
+  }
+  pdfShareFile = file;
+  if(area){
+    area.innerHTML = `
+      <p class="muted">PDF selecionado: <b>${esc(file.name)}</b></p>
+      <button class="btn" onclick="abrirCompartilhamentoPDF()">📤 Abrir aplicativos para compartilhar</button>
+    `;
+  }
+}
+async function abrirCompartilhamentoPDF(){
+  const file = pdfShareFile;
+  const auditoria = db.auditorias.find(a=>a.id===pdfShareId);
+  if(!file || !auditoria || !auditoria.pdfSalvoEm) return;
+  if(!navigator.share || (navigator.canShare && !navigator.canShare({files:[file]}))){
+    alert("Este navegador não compartilha arquivos diretamente. Abra o PDF em Downloads/Arquivos e use o botão Compartilhar do próprio aparelho.");
+    return;
+  }
+  try{
+    await navigator.share({
+      files:[file],
+      title:"Laudo de Vistoria - "+auditoria.tipo,
+      text:"Laudo Auditor Pró - "+auditoria.local
+    });
+    pdfShareFile = null;
+    pdfShareId = null;
+    const area = document.getElementById("pdfShareReady");
+    if(area) area.innerHTML = `<p class="muted">Compartilhamento finalizado.</p>`;
+  }catch(error){
+    if(error.name!=="AbortError") alert("Não foi possível abrir o compartilhamento neste aparelho.");
+  }
+}
+function compartilharWhatsApp(id){
+  const a = db.auditorias.find(x=>x.id===id);
+  if(!a || !a.pdfSalvoEm){
+    alert("Salve o laudo em PDF antes de compartilhar.");
+    return;
+  }
+  const humor = humores.find(h=>h.n===a.humor);
+  const texto =
+    "📋 *LAUDO DE VISTORIA - AUDITOR PRÓ*\n"+
+    "🔹 *Tipo:* "+a.tipo+"\n"+
+    "📍 *Local:* "+a.local+"\n"+
+    "👤 *Colaborador:* "+a.nomeFuncionario+"\n"+
+    "🏷️ *Cargo:* "+cargoExibicao(a.cargoFuncionario)+"\n"+
+    "🆔 *Matrícula:* "+a.matricula+"\n"+
+    "😊 *Como estou:* "+(humor ? humor.n+"/10 ("+humor.texto+")" : a.humor+"/10")+"\n"+
+    "📅 *Data/Hora:* "+dataHora(a.finalizadoEm)+"\n"+
+    "📷 *Total de fotos:* "+a.totalFotos+"\n\n"+
+    "O PDF foi salvo no aparelho. Anexe o arquivo a esta conversa.";
+  window.open("https://wa.me/?text="+encodeURIComponent(texto),"_blank");
+}
+function compartilharEmail(id){
+  const a = db.auditorias.find(x=>x.id===id);
+  if(!a || !a.pdfSalvoEm){
+    alert("Salve o laudo em PDF antes de compartilhar.");
+    return;
+  }
+  const humor = humores.find(h=>h.n===a.humor);
+  const corpo =
+    "LAUDO DE VISTORIA - AUDITOR PRÓ\n\n"+
+    "Tipo: "+a.tipo+"\n"+
+    "Local: "+a.local+"\n"+
+    "Colaborador: "+a.nomeFuncionario+"\n"+
+    "Cargo: "+cargoExibicao(a.cargoFuncionario)+"\n"+
+    "Matrícula: "+a.matricula+"\n"+
+    "Como estou: "+(humor ? humor.n+"/10 ("+humor.texto+")" : a.humor+"/10")+"\n"+
+    "Data/Hora: "+dataHora(a.finalizadoEm)+"\n\n"+
+    "O PDF foi salvo no aparelho. Anexe o arquivo a este e-mail.";
+  location.href =
+    "mailto:?subject="+encodeURIComponent("Laudo de Vistoria - "+a.tipo)+
+    "&body="+encodeURIComponent(corpo);
+}
+/* =========================================================
+   AGENDA, AÇÕES CORRETIVAS, CHECKLISTS, LOCAIS E RELATÓRIOS
+   ========================================================= */
+function renderAgenda(){
+  setWide(true);
+  setTitle("📅 Agenda");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Agendar Vistoria</h3>
+        <div class="grid">
+          <input id="agendaTipo" placeholder="Tipo de vistoria">
+          <input id="agendaLocal" placeholder="Local / Setor">
+          <input id="agendaData" type="date">
+          <input id="agendaResponsavel" placeholder="Responsável">
+        </div>
+        <button class="btn full" onclick="adicionarAgenda()">Agendar</button>
+      </div>
+      <div class="card">
+        <h3>Próximas Vistorias</h3>
+        ${
+          db.agenda.length===0
+          ? `<p class="muted">Nenhum agendamento cadastrado.</p>`
+          : db.agenda.slice().reverse().map(a=>`
+            <div class="list-row">
+              <div>
+                <b>${esc(a.tipo)}</b>
+                <div class="muted">📍 ${esc(a.local)} · 📅 ${esc(a.data)} · 👤 ${esc(a.responsavel)}</div>
+              </div>
+              <button class="trash" onclick="excluirAgenda('${a.id}')">🗑️</button>
+            </div>
+          `).join("")
+        }
+      </div>
+    </div>
+  `;
+}
+function adicionarAgenda(){
+  const tipo = document.getElementById("agendaTipo").value.trim();
+  const local = document.getElementById("agendaLocal").value.trim();
+  const data = document.getElementById("agendaData").value;
+  const responsavel = document.getElementById("agendaResponsavel").value.trim();
+  if(!tipo || !local || !data){
+    alert("Preencha tipo, local e data.");
+    return;
+  }
+  db.agenda.push({id:uid("agenda"),tipo,local,data,responsavel});
+  saveDB();
+  renderAgenda();
+}
+function excluirAgenda(id){
+  db.agenda = db.agenda.filter(a=>a.id!==id);
+  saveDB();
+  renderAgenda();
+}
+function renderAcoes(){
+  setWide(true);
+  setTitle("🛠️ Ações Corretivas");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Plano de Ações Corretivas</h3>
+        <p class="muted">Descreva a correção realizada, marque a ação como concluída e use o botão ao final para registrar data e hora e gerar o documento.</p>
+        ${
+          db.acoes.length===0
+          ? `<p class="muted">Nenhuma ação corretiva pendente.</p>`
+          : db.acoes.slice().reverse().map(a=>`
+            <article class="correction-entry">
+              <div class="record-head">
+                <div>
+                  <b>${esc(a.titulo)}</b>
+                  <p class="muted">📍 ${esc(a.local)} · Identificada em ${esc(dataHora(a.criadoEm))}</p>
+                </div>
+                ${a.corrigidaEm ? `<span class="badge ok">Correção salva</span>` : `<span class="badge warn">Pendente</span>`}
+              </div>
+              <p><b>Não conformidade:</b> ${esc(a.descricao)}</p>
+              <div class="form-group" style="margin-top:10px">
+                <label for="correcao_${a.id}">Correção realizada</label>
+                <textarea class="correction-note" id="correcao_${a.id}"
+                  placeholder="Descreva o que foi corrigido..."
+                  oninput="atualizarCorrecao('${a.id}',this.value)">${esc(a.correcao||"")}</textarea>
+              </div>
+              <label style="margin-top:8px;display:block"><b>Status</b></label>
+              <select onchange="alterarAcao('${a.id}',this.value)">
+                <option ${a.status==="Aberta"?"selected":""}>Aberta</option>
+                <option ${a.status==="Em Andamento"?"selected":""}>Em Andamento</option>
+                <option ${a.status==="Concluída"?"selected":""}>Concluída</option>
+              </select>
+              ${a.corrigidaEm ? `
+                <p class="muted" style="margin-top:8px">✅ Correção registrada em ${esc(dataHora(a.corrigidaEm))}</p>
+                <button class="btn secondary" style="margin-top:8px" onclick="abrirDocumentoCorrecoes('${a.id}')">Ver documento da correção</button>
+              ` : `<p class="muted" style="margin-top:8px">A data e a hora serão registradas ao salvar a correção abaixo.</p>`}
+            </article>
+          `).join("")
+        }
+        <div class="report-actions no-print">
+          <button class="btn green" style="width:100%" onclick="salvarCorrecoesEGerarDocumento()">💾 Salvar correções e gerar documento</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+function atualizarCorrecao(id,valor){
+  const acao = db.acoes.find(a=>a.id===id);
+  if(acao) acao.correcao = valor;
+}
+function alterarAcao(id,status){
+  const acao = db.acoes.find(a=>a.id===id);
+  if(acao){
+    acao.status = status;
+    saveDB();
+  }
+}
+function salvarCorrecoesEGerarDocumento(){
+  const prontas = db.acoes.filter(a=>
+    a.status==="Concluída" && String(a.correcao||"").trim().length>0
+  );
+  if(!prontas.length){
+    alert("Para gerar o documento, descreva a correção realizada e marque a ação como Concluída.");
+    return;
+  }
+  const agora = new Date().toISOString();
+  prontas.forEach(a=>{
+    if(!a.corrigidaEm) a.corrigidaEm = agora;
+  });
+  if(!saveDB()) return;
+  abrirDocumentoCorrecoes(prontas.map(a=>a.id));
+}
+function abrirDocumentoCorrecoes(identificadores){
+  const ids = Array.isArray(identificadores) ? identificadores : [identificadores];
+  const correcoes = ids.map(id=>db.acoes.find(a=>a.id===id)).filter(a=>a && a.corrigidaEm);
+  if(!correcoes.length){
+    alert("Nenhuma correção salva para gerar o documento.");
+    return;
+  }
+  setWide(true);
+  setTitle("📄 Documento de Correção");
+  appContent.innerHTML = `
+    <div class="header no-print">
+      <h1>📄 Documento de Correção</h1>
+      <p>Registro das ações corretivas concluídas</p>
+    </div>
+    <div class="content report-document">
+      <div class="report-print-title">
+        <h1>Documento de Ação Corretiva</h1>
+        <p>Auditor Pró · Registro de correção de não conformidade</p>
+      </div>
+      <div class="card report-meta">
+        <h2>Comprovante de Correção</h2>
+        <p>Documento gerado em: <b>${esc(dataHora(new Date()))}</b></p>
+        <p>Total de ações registradas: <b>${correcoes.length}</b></p>
+      </div>
+      ${correcoes.map((a,index)=>{
+        const origem = db.auditorias.find(v=>v.id===a.auditoriaId);
+        return `
+          <article class="card correction-entry report-record">
+            <h3>Ação ${index+1}: ${esc(a.titulo)}</h3>
+            <div class="signature">
+              <div><span class="muted">Local / Setor</span><br><b>${esc(a.local)}</b></div>
+              <div><span class="muted">Status</span><br><b>${esc(a.status)}</b></div>
+              <div><span class="muted">Correção realizada em</span><br><b>${esc(dataHora(a.corrigidaEm))}</b></div>
+              ${origem ? `<div><span class="muted">Vistoria de origem</span><br><b>${esc(origem.tipo)}</b><br><span class="muted">${esc(dataHora(origem.finalizadoEm))}</span></div>` : ""}
+            </div>
+            <p style="margin-top:12px"><b>Não conformidade identificada:</b><br><span style="white-space:pre-wrap">${esc(a.descricao)}</span></p>
+            <p style="margin-top:12px"><b>Correção realizada:</b><br><span style="white-space:pre-wrap">${esc(a.correcao)}</span></p>
+          </article>
+        `;
+      }).join("")}
+      <div class="report-actions no-print">
+        <button class="btn green" onclick="window.print()">💾 Salvar documento em PDF</button>
+        <button class="btn secondary" onclick="navigate('acoes')">← Voltar às Ações</button>
+      </div>
+    </div>
+  `;
+}
+function renderChecklists(){
+  setWide(true);
+  setTitle("📝 Checklists");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Novo Checklist / Modelo</h3>
+        <input id="novoChecklist" placeholder="Nome do checklist">
+        <button class="btn full" onclick="adicionarChecklist()">Salvar Checklist</button>
+      </div>
+      <div class="card">
+        ${db.checklists.map(c=>`
+          <div class="list-row">
+            <b>${esc(c.nome)}</b>
+            ${
+              c.id.startsWith("chk_")
+              ? `<span class="badge">Padrão</span>`
+              : `<button class="trash" onclick="excluirChecklist('${c.id}')">🗑️</button>`
+            }
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+function adicionarChecklist(){
+  const nome = document.getElementById("novoChecklist").value.trim();
+  if(!nome) return;
+  db.checklists.push({id:uid("checklist"),nome});
+  saveDB();
+  renderChecklists();
+}
+function excluirChecklist(id){
+  db.checklists = db.checklists.filter(c=>c.id!==id);
+  saveDB();
+  renderChecklists();
+}
+function renderLocais(){
+  setWide(true);
+  setTitle("🏢 Locais / Setores");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Novo Local ou Setor</h3>
+        <input id="novoLocal" placeholder="Ex.: Pátio 02, Navio B, Almoxarife...">
+        <button class="btn full" onclick="adicionarLocal()">Salvar Local</button>
+      </div>
+      <div class="card">
+        ${db.locais.map((local,index)=>`
+          <div class="list-row">
+            <span>🏢 ${esc(local)}</span>
+            <button class="trash" onclick="excluirLocal(${index})">🗑️</button>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+function adicionarLocal(){
+  const local = document.getElementById("novoLocal").value.trim();
+  if(!local) return;
+  if(!db.locais.includes(local)) db.locais.push(local);
+  saveDB();
+  renderLocais();
+}
+function excluirLocal(index){
+  db.locais.splice(index,1);
+  saveDB();
+  renderLocais();
+}
+function renderRelatorios(){
+  setWide(true);
+  setTitle("📈 Relatórios");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Central de Laudos</h3>
+        <p class="muted">
+          Acesse qualquer vistoria concluída para visualizar o laudo completo antes de salvar em PDF ou enviar por WhatsApp e E-mail.
+        </p>
+        <button class="btn full" onclick="navigate('auditorias')">
+          Ver Laudos Concluídos
+        </button>
+      </div>
+    </div>
+  `;
+}
+/* =========================================================
+   EQUIPE E PERMISSÕES (SEM CAIXA DE TEXTO EXTRA DE CARGO)
+   ========================================================= */
+function cargoExibicao(cargo){
+  const antigos = {
+    "Supervisor / Gestor":"Supervisor",
+    "Auditor / Vistoriador":"Auditor",
+    "Responsável por Ações":"Coordenador"
+  };
+  return antigos[cargo] || cargo;
+}
+function renderEquipe(){
+  setWide(true);
+  setTitle("👥 Equipe e Permissões");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Cadastrar Membro</h3>
+        <div class="grid">
+          <input id="eqNome" placeholder="Nome completo">
+          <input id="eqMatricula" placeholder="Matrícula">
+          <select id="eqCargo">
+            <option>Gerente Administrador</option>
+            <option>Supervisor</option>
+            <option>Gestor</option>
+            <option>Auditor</option>
+            <option>Vistoriador</option>
+            <option>Funcionário Autorizado</option>
+            <option>Coordenador</option>
+          </select>
+        </div>
+        <label style="display:block;margin-top:12px">
+          <input type="checkbox" id="eqPodeLaudo" checked style="width:auto">
+          Autorizado a fazer vistorias e emitir laudos
+        </label>
+        <button class="btn full" onclick="adicionarMembro()">Salvar Membro</button>
+      </div>
+      <div class="card">
+        <h3>Equipe com Acesso ao App</h3>
+        ${db.equipe.map((f,index)=>`
+          <div class="list-row">
+            <div>
+              <b>${esc(f.nome)}</b>
+              <div class="muted">
+                Cargo: <b>${esc(cargoExibicao(f.cargo))}</b> · Matrícula: <b>${esc(f.matricula)}</b><br>
+                ${f.podeLaudo?"✅ Autorizado a emitir laudos":"🚫 Sem autorização para laudos"} ·
+                ${f.ativo?"Ativo":"Inativo"}
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn secondary" onclick="alternarLaudo(${index})">
+                ${f.podeLaudo?"Bloquear laudo":"Autorizar laudo"}
+              </button>
+              <button class="trash" onclick="excluirMembro(${index})">🗑️</button>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+function adicionarMembro(){
+  const nome = document.getElementById("eqNome").value.trim();
+  const matricula = document.getElementById("eqMatricula").value.trim();
+  const cargo = document.getElementById("eqCargo").value;
+  const podeLaudo = document.getElementById("eqPodeLaudo").checked;
+  if(!nome || !matricula){
+    alert("Preencha o nome e a matrícula.");
+    return;
+  }
+  if(db.equipe.some(f=>f.matricula===matricula)){
+    alert("Esta matrícula já está cadastrada.");
+    return;
+  }
+  db.equipe.push({
+    nome,
+    matricula,
+    cargo,
+    podeLaudo,
+    ativo:true
+  });
+  saveDB();
+  renderEquipe();
+}
+function alternarLaudo(index){
+  db.equipe[index].podeLaudo = !db.equipe[index].podeLaudo;
+  saveDB();
+  renderEquipe();
+}
+function excluirMembro(index){
+  if(db.equipe.length<=1){
+    alert("Mantenha pelo menos um membro cadastrado.");
+    return;
+  }
+  db.equipe.splice(index,1);
+  saveDB();
+  renderEquipe();
+}
+/* =========================================================
+   CONFIGURAÇÕES (FONTE, MODO ESCURO E BACKUP)
+   ========================================================= */
+function renderConfig(){
+  setWide(false);
+  setTitle("⚙️ Configurações");
+  appContent.innerHTML = `
+    <div class="content">
+      <div class="card">
+        <h3>Aparência do Aplicativo</h3>
+        <div class="form-group">
+          <label>Tamanho da fonte: <span id="fonteValor">${db.configuracoes.fonte}px</span></label>
+          <input type="range" min="14" max="22" step="1"
+                 value="${db.configuracoes.fonte}"
+                 oninput="alterarFonte(this.value)">
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox"
+                 ${db.configuracoes.escuro?"checked":""}
+                 style="width:auto"
+                 onchange="alternarModoEscuro(this.checked)">
+          🌙 Ativar Modo Escuro
+        </label>
+      </div>
+      <div class="card">
+        <h3>Backup dos Dados</h3>
+        <p class="muted">
+          Os dados ficam salvos somente neste aparelho/navegador. Exporte um backup para levar suas vistorias para o app instalado ou para outro celular.
+        </p>
+        <div class="actions">
+          <button class="btn" onclick="exportarDados()">⬇️ Exportar backup (.json)</button>
+          <button class="btn secondary" onclick="document.getElementById('backupInput').click()">⬆️ Restaurar backup</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Aplicativo no Celular</h3>
+        <p class="muted">Instale o Auditor Pró na tela inicial do Android ou iPhone e veja como gerar um .apk.</p>
+        <button class="btn secondary full" onclick="navigate('instalar')">📲 Instalar no Celular</button>
+      </div>
+      <div class="card no-print">
+        <h3>Limpeza de Testes</h3>
+        <button class="btn red full" onclick="resetarDados()">
+          🗑️ Resetar Dados de Teste
+        </button>
+      </div>
+    </div>
+  `;
+}
+function alterarFonte(valor){
+  db.configuracoes.fonte = Number(valor);
+  document.getElementById("fonteValor").textContent = valor+"px";
+  applySettings();
+  saveDB();
+}
+function alternarModoEscuro(ativo){
+  db.configuracoes.escuro = ativo;
+  applySettings();
+  saveDB();
+}
+function resetarDados(){
+  if(confirm("Apagar os dados de teste?")){
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  }
+}
+function exportarDados(){
+  const nome = "auditor-pro-backup-"+new Date().toISOString().slice(0,10)+".json";
+  baixarArquivo(nome, JSON.stringify(db,null,2), "application/json");
+}
+function importarDados(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const dados = JSON.parse(e.target.result);
+      if(!dados || !Array.isArray(dados.auditorias)) throw new Error("inválido");
+      if(!confirm("Substituir os dados atuais pelo backup ("+dados.auditorias.length+" auditoria(s))?")) return;
+      const descricoesDoBackup = [];
+      dados.auditorias.forEach(a=>{
+        if(!a || !Array.isArray(a.paginas)) return;
+        a.paginas.forEach(pagina=>{
+          if(!pagina || !Array.isArray(pagina.blocos)) return;
+          pagina.blocos.forEach(bloco=>{
+            if(bloco) descricoesDoBackup.push(bloco.desc);
+          });
+        });
+      });
+      const sugestoesPadrao = new Set(defaultDB.descricoes.map(d=>d.toLowerCase()));
+      const descricoesPersonalizadas = (Array.isArray(dados.descricoes) ? dados.descricoes : [])
+        .filter(d=>!sugestoesPadrao.has(String(d).toLowerCase()));
+      db = {
+        ...clonar(defaultDB),
+        ...dados,
+        historicoDescricoes:descricoesUnicas([
+          ...descricoesDoBackup,
+          ...descricoesPersonalizadas,
+          ...(Array.isArray(dados.historicoDescricoes) ? dados.historicoDescricoes : [])
+        ]),
+        configuracoes:{...defaultDB.configuracoes, ...(dados.configuracoes||{})}
+      };
+      saveDB();
+      applySettings();
+      alert("Backup restaurado com sucesso!");
+      renderConfig();
+    }catch(err){
+      alert("Arquivo de backup inválido.");
+    }
+  };
+  reader.readAsText(file);
+  input.value = "";
+}
+/* =========================================================
+   UTILITÁRIOS DE DOWNLOAD
+   ========================================================= */
+function baixarArquivo(nome, conteudo, tipo){
+  const blob = conteudo instanceof Blob ? conteudo : new Blob([conteudo],{type:tipo||"text/plain"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); },1500);
+}
+function dataURLParaBlob(dataURL){
+  const partes = dataURL.split(",");
+  const mime = (partes[0].match(/:(.*?);/)||[])[1] || "image/png";
+  const bin = atob(partes[1]);
+  const arr = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr],{type:mime});
+}
+/* =========================================================
+   INSTALAÇÃO NO CELULAR (PWA) — ANDROID E iOS
+   ========================================================= */
+const pwaEstado = { verificado:false, manifestExterno:false, swArquivo:false, swAtivo:false };
+const MANIFEST_EXTERNO = JSON.stringify({
+  id:"./",
+  name:"Auditor Pró — Vistorias e Laudos",
+  short_name:"Auditor Pró",
+  description:"Vistorias fotográficas, checklists e laudos com data e hora.",
+  lang:"pt-BR",
+  start_url:"./",
+  scope:"./",
+  display:"standalone",
+  orientation:"portrait",
+  background_color:"#0f172a",
+  theme_color:"#2563eb",
+  icons:[
+    {src:"./icon-192.png",sizes:"192x192",type:"image/png",purpose:"any"},
+    {src:"./icon-512.png",sizes:"512x512",type:"image/png",purpose:"any"},
+    {src:"./icon-512.png",sizes:"512x512",type:"image/png",purpose:"maskable"}
+  ]
+},null,2);
+const SW_CODIGO = `/* Auditor Pró — Service Worker (modo offline)
+   Coloque este arquivo na MESMA pasta do index.html */
+const CACHE = "auditpro-cache-v1";
+const ARQUIVOS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => Promise.all(ARQUIVOS.map((url) => cache.add(url).catch(() => null))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((chaves) => Promise.all(chaves.filter((c) => c !== CACHE).map((c) => caches.delete(c))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  event.respondWith(
+    fetch(req).then((resposta) => {
+      if (resposta && resposta.ok) {
+        const copia = resposta.clone();
+        caches.open(CACHE).then((cache) => cache.put(req, copia));
+      }
+      return resposta;
+    }).catch(async () => {
+      const cache = await caches.open(CACHE);
+      const salvo = await cache.match(req, { ignoreSearch: true });
+      if (salvo) return salvo;
+      if (req.mode === "navigate") {
+        return (await cache.match("./index.html")) || (await cache.match("./")) || Response.error();
+      }
+      return Response.error();
+    })
+  );
+});
+`;
+function infoDispositivo(){
+  const ua = navigator.userAgent || "";
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  const android = /Android/i.test(ua);
+  const standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone===true;
+  const online = /^https?:$/.test(location.protocol);
+  const prompt = !!(window.__pwa && window.__pwa.prompt);
+  const instalouAgora = !!(window.__pwa && window.__pwa.instalado);
+  return {ios,android,standalone,online,prompt,instalouAgora,celular:ios||android};
+}
+async function existeArquivo(caminho,tipoEsperado){
+  try{
+    const r = await fetch(caminho,{cache:"no-store"});
+    if(!r.ok) return false;
+    const ct = (r.headers.get("content-type")||"").toLowerCase();
+    if(ct.includes("text/html")) return false;
+    if(tipoEsperado && ct && !ct.includes(tipoEsperado)) return false;
+    return true;
+  }catch(e){
+    return false;
+  }
+}
+async function iniciarPWA(){
+  const online = /^https?:$/.test(location.protocol);
+  if(!online){
+    pwaEstado.verificado = true;
+    atualizarVisaoInstalar();
+    return;
+  }
+  pwaEstado.manifestExterno = await existeArquivo("./manifest.json","json");
+  if(!pwaEstado.manifestExterno && window.__pwa && window.__pwa.manifestInline){
+    const inline = window.__pwa.manifestInline();
+    if(inline) document.getElementById("manifestLink").setAttribute("href",inline);
+  }
+  if("serviceWorker" in navigator){
+    pwaEstado.swArquivo = await existeArquivo("./sw.js","javascript");
+    if(pwaEstado.swArquivo){
+      try{
+        await navigator.serviceWorker.register("./sw.js");
+        pwaEstado.swAtivo = true;
+      }catch(e){
+        pwaEstado.swAtivo = false;
+      }
+    }
+  }
+  pwaEstado.verificado = true;
+  atualizarVisaoInstalar();
+}
+function atualizarVisaoInstalar(){
+  if(currentView==="instalar") renderInstalar();
+  else if(currentView==="painel" && !dadosAuditoria) renderPainel();
+}
+document.addEventListener("pwa:atualizou",atualizarVisaoInstalar);
+async function instalarAgora(){
+  const p = window.__pwa && window.__pwa.prompt;
+  if(!p){
+    navigate("instalar");
+    return;
+  }
+  try{
+    p.prompt();
+    const escolha = await p.userChoice;
+    if(escolha && escolha.outcome==="accepted") window.__pwa.instalado = true;
+  }catch(e){}
+  window.__pwa.prompt = null;
+  navigate("instalar");
+}
+function copiarLink(){
+  const link = location.href;
+  const ok = ()=>alert("Link copiado! Envie para você mesmo pelo WhatsApp e abra no celular.");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(link).then(ok).catch(()=>prompt("Copie o link:",link));
+  }else{
+    prompt("Copie o link:",link);
+  }
+}
+function baixarManifest(){ baixarArquivo("manifest.json",MANIFEST_EXTERNO,"application/json"); }
+function baixarSW(){ baixarArquivo("sw.js",SW_CODIGO,"text/javascript"); }
+function baixarIcone(tamanho){
+  const icones = window.__pwa && window.__pwa.icones;
+  if(!icones){ alert("Não foi possível gerar o ícone neste navegador."); return; }
+  const dataURL = tamanho===512 ? icones.i512 : icones.i192;
+  baixarArquivo("icon-"+tamanho+".png",dataURLParaBlob(dataURL));
+}
+function baixarTodosArquivos(){
+  baixarManifest();
+  setTimeout(baixarSW,500);
+  setTimeout(()=>baixarIcone(192),1000);
+  setTimeout(()=>baixarIcone(512),1500);
+}
+function passos(lista){
+  return `<ol class="steps">${lista.map(p=>`<li><span class="step-num"></span><div>${p}</div></li>`).join("")}</ol>`;
+}
+function renderInstalar(){
+  setWide(true);
+  setTitle("📲 Instalar no Celular");
+  const d = infoDispositivo();
+  const icone = window.__pwa && window.__pwa.icones ? window.__pwa.icones.i192 : "";
+  /* ---------- STATUS ATUAL ---------- */
+  let status;
+  if(d.standalone){
+    status = {cor:"linear-gradient(135deg,#16a34a,#15803d)",ico:"✅",titulo:"Auditor Pró instalado!",
+        texto:"Você já está usando o Auditor Pró como aplicativo neste aparelho: tela cheia, ícone próprio, câmera e dados salvos localmente."};
+  }else if(d.instalouAgora){
+    status = {cor:"linear-gradient(135deg,#16a34a,#15803d)",ico:"🎉",titulo:"Instalação concluída",
+      texto:"Procure o ícone do Auditor Pró na tela inicial (ou na gaveta de aplicativos) e abra por ele."};
+  }else if(!d.online){
+    status = {cor:"linear-gradient(135deg,#d97706,#b45309)",ico:"⚠️",titulo:"Arquivo aberto localmente",
+      texto:"Você está abrindo o index.html direto do aparelho/computador. Para instalar como app, o Auditor Pró precisa estar em um link https. Siga o Passo 1 abaixo (leva uns 2 minutos)."};
+  }else if(d.prompt){
+    status = {cor:"linear-gradient(135deg,#2563eb,#1d4ed8)",ico:"📲",titulo:"Pronto para instalar",
+      texto:"Seu navegador aceita instalação direta. Toque no botão e confirme.",botao:true};
+  }else if(d.ios){
+    status = {cor:"linear-gradient(135deg,#2563eb,#1d4ed8)",ico:"",titulo:"iPhone / iPad detectado",
+      texto:"No Safari, toque em Compartilhar (ícone ⬆️ na barra inferior) e depois em “Adicionar à Tela de Início”. O passo a passo completo está logo abaixo."};
+  }else if(d.android){
+    status = {cor:"linear-gradient(135deg,#2563eb,#1d4ed8)",ico:"🤖",titulo:"Android detectado",
+      texto:"No Chrome, toque no menu ⋮ (canto superior direito) → “Adicionar à tela inicial” → “Instalar”. O passo a passo completo está logo abaixo."};
+  }else{
+    status = {cor:"linear-gradient(135deg,#2563eb,#1d4ed8)",ico:"💻",titulo:"Você está no computador",
+      texto:"Abra este mesmo link no celular (use o QR Code ou copie o link) para instalar no Android ou iPhone. No Chrome/Edge do computador também dá para instalar pelo ícone ⊕ na barra de endereço."};
+  }
+  const statusHTML = `
+    <div class="install-status" style="background:${status.cor}">
+      <div class="ico">${status.ico || `<img src="${icone}" alt="" style="width:40px;height:40px;border-radius:10px">`}</div>
+      <div style="flex:1">
+        <h2>${status.titulo}</h2>
+        <p>${status.texto}</p>
+        ${status.botao ? `<button class="btn big" onclick="instalarAgora()">📲 Instalar Auditor Pró agora</button>` : ""}
+      </div>
+    </div>`;
+  /* ---------- LINK / QR ---------- */
+  const linkHTML = d.online ? `
+    <div class="card">
+      <h3>🔗 Abrir este app no celular</h3>
+      <div class="qr-box">
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=8&data=${encodeURIComponent(location.href)}" alt="QR Code do link">
+        <div style="flex:1;min-width:200px">
+          <div class="link-box">${esc(location.href)}</div>
+          <div class="actions">
+            <button class="btn secondary" onclick="copiarLink()">📋 Copiar link</button>
+            <a class="btn secondary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("Auditor Pró — abra este link no celular e instale: "+location.href)}">📱 Enviar pelo WhatsApp</a>
+          </div>
+          <p class="muted" style="margin-top:8px">Aponte a câmera do celular para o QR Code ou envie o link para você mesmo.</p>
+        </div>
+      </div>
+    </div>` : "";
+  /* ---------- PASSO 1: HOSPEDAR ---------- */
+  const passo1 = `
+    <div class="card">
+      <h3>Passo 1 — Colocar o Auditor Pró online (grátis) ${d.online ? `<span class="badge ok">✅ já está online</span>` : `<span class="badge warn">pendente</span>`}</h3>
+      <p class="muted">Um app só pode ser instalado a partir de um link <b>https</b>. Isso não exige programar nada:</p>
+      ${passos([
+        `Crie uma pasta no computador chamada <b>auditor-pro</b> e coloque dentro dela o arquivo <code>index.html</code> (e, se quiser, os arquivos extras do Passo 3).`,
+        `Acesse <b>app.netlify.com/drop</b> e <b>arraste a pasta</b> para a página. Em segundos ele gera um link do tipo <code>https://auditor-pro-xxxx.netlify.app</code>. (Crie a conta gratuita depois para o link não expirar.)`,
+        `Alternativas: <b>tiiny.host</b> (aceita só o arquivo index.html) ou <b>GitHub Pages</b>.`,
+        `Abra o link gerado no celular — e volte nesta tela de “Instalar no Celular” para concluir.`
+      ])}
+      <div class="actions">
+        <a class="btn" href="https://app.netlify.com/drop" target="_blank" rel="noopener">🌐 Abrir Netlify Drop</a>
+        <a class="btn secondary" href="https://tiiny.host" target="_blank" rel="noopener">Abrir tiiny.host</a>
+      </div>
+      <div class="tip">💡 <b>Teste rápido só no Android:</b> você pode mandar o index.html para você mesmo pelo WhatsApp e abrir no Chrome — mas assim ele não vira app instalado. Para instalar de verdade (e no iPhone), use um link online.</div>
+    </div>`;
+  /* ---------- PASSO 2: INSTALAR ---------- */
+  const passo2 = `
+    <div class="card">
+      <h3>Passo 2 — Instalar no celular (sem loja de apps)</h3>
+      <div class="grid" style="margin-top:10px">
+        <div class="card" style="margin:0;${d.android?"border-color:var(--primary)":""}">
+          <h3>🤖 Android (Chrome)</h3>
+          ${passos([
+            `Abra o link do Auditor Pró no <b>Chrome</b>.`,
+            `Toque no menu <b>⋮</b> (canto superior direito).`,
+            `Toque em <b>“Adicionar à tela inicial”</b> e escolha <b>“Instalar”</b> (não “Criar atalho”). Em alguns aparelhos aparece direto <b>“Instalar app”</b>.`,
+            `Confirme. O ícone do Auditor Pró aparece na tela inicial e abre em tela cheia, com câmera e dados salvos no aparelho.`
+          ])}
+          ${d.prompt ? `<button class="btn green full" onclick="instalarAgora()">📲 Instalar agora com 1 toque</button>` : ""}
+        </div>
+        <div class="card" style="margin:0;${d.ios?"border-color:var(--primary)":""}">
+          <h3>📱 iPhone / iPad (Safari)</h3>
+          ${passos([
+            `Abra o link do Auditor Pró no <b>Safari</b>.`,
+            `Toque no botão <b>Compartilhar</b> (quadrado com seta para cima ⬆️, na barra inferior).`,
+            `Role a lista e toque em <b>“Adicionar à Tela de Início”</b>.`,
+            `Toque em <b>“Adicionar”</b>. Pronto: o Auditor Pró abre em tela cheia como um app, com câmera e dados próprios.`
+          ])}
+          <p class="muted" style="margin-top:8px">No iPhone não existe .apk — este é o caminho oficial da Apple para testar um app web sem passar pela App Store.</p>
+        </div>
+      </div>
+      <div class="tip">⚠️ Os dados (vistorias e fotos) ficam salvos <b>dentro do app instalado</b>, separados do navegador. Se já fez testes no navegador, use <b>Configurações → Backup</b> para exportar e restaurar no app.</div>
+    </div>`;
+  /* ---------- PASSO 3: ARQUIVOS EXTRAS ---------- */
+  const statusArquivos = d.online && pwaEstado.verificado ? `
+    <div style="margin-top:12px">
+      <div class="file-row"><span><code>manifest.json</code> — nome, cores e ícone oficial do app</span><span class="badge ${pwaEstado.manifestExterno?"ok":"warn"}">${pwaEstado.manifestExterno?"✅ enviado":"⚪ não enviado (usando versão interna)"}</span></div>
+      <div class="file-row"><span><code>sw.js</code> — funcionar sem internet</span><span class="badge ${pwaEstado.swAtivo?"ok":"warn"}">${pwaEstado.swAtivo?"✅ modo offline ativo":"⚪ não enviado"}</span></div>
+    </div>` : "";
+  const passo3 = `
+    <div class="card">
+      <h3>Passo 3 (opcional) — Arquivos extras: ícone oficial, modo offline e .APK</h3>
+      <p class="muted">
+        O index.html sozinho já instala. Mas se você baixar estes 4 arquivos e enviá-los para a <b>mesma pasta</b> do index.html no seu site, o Auditor Pró ganha:
+        ✅ ícone oficial em qualquer aparelho · ✅ funciona <b>sem internet</b> (pátio, navio, área sem sinal) ·
+        ✅ botão “Instalar” automático no Android · ✅ permite gerar o <b>.apk</b> no PWABuilder.
+      </p>
+      <div class="file-row"><span><code>manifest.json</code></span><button class="btn secondary" onclick="baixarManifest()">⬇️ Baixar</button></div>
+      <div class="file-row"><span><code>sw.js</code></span><button class="btn secondary" onclick="baixarSW()">⬇️ Baixar</button></div>
+      <div class="file-row"><span><code>icon-192.png</code> ${icone?`<img src="${icone}" alt="" style="width:22px;height:22px;border-radius:5px;vertical-align:middle;margin-left:4px">`:""}</span><button class="btn secondary" onclick="baixarIcone(192)">⬇️ Baixar</button></div>
+      <div class="file-row"><span><code>icon-512.png</code></span><button class="btn secondary" onclick="baixarIcone(512)">⬇️ Baixar</button></div>
+      <button class="btn full" onclick="baixarTodosArquivos()">📦 Baixar os 4 arquivos</button>
+      ${statusArquivos}
+    </div>`;
+  /* ---------- APK ---------- */
+  const apk = `
+    <div class="card">
+      <h3>📦 Quer um arquivo .APK de verdade? (Android)</h3>
+      <p class="muted">Com o app online (Passo 1) e os arquivos extras enviados (Passo 3), o site gratuito <b>PWABuilder</b>, da Microsoft, empacota o Auditor Pró como um aplicativo Android:</p>
+      ${passos([
+        `Acesse <b>pwabuilder.com</b>, cole o link do seu Auditor Pró e clique em <b>Start</b>.`,
+        `Clique em <b>“Package for stores”</b> e, na seção <b>Android</b>, em <b>“Generate”</b> → <b>“Download”</b>.`,
+        `Descompacte o .zip: dentro há um <b>.apk</b> (para instalar direto no celular, ideal para testes) e um <b>.aab</b> (para publicar na Play Store).`,
+        `Envie o .apk para o celular (WhatsApp, Drive ou cabo), toque nele e permita <b>“instalar de fontes desconhecidas”</b>.`,
+        `Para a barra do navegador não aparecer dentro do app, envie também o arquivo <code>assetlinks.json</code> (que vem no .zip) para a pasta <code>/.well-known/</code> do seu site. Para testes, não é obrigatório.`
+      ])}
+      <div class="actions">
+        <a class="btn" href="https://www.pwabuilder.com" target="_blank" rel="noopener">🛠️ Abrir PWABuilder</a>
+      </div>
+      <div class="tip">🍎 <b>E no iPhone?</b> A Apple não permite instalar arquivos avulsos (.apk/.ipa). Para distribuir fora da “Tela de Início” seria preciso um Mac, conta Apple Developer (US$ 99/ano) e TestFlight — o PWABuilder também gera o projeto iOS para isso. Para testar agora, o Passo 2 é o caminho.</div>
+    </div>`;
+  appContent.innerHTML = `
+    <div class="header">
+      <h1>📲 Instalar no Celular</h1>
+      <p>Android e iPhone — sem loja de aplicativos, em poucos minutos</p>
+    </div>
+    <div class="content">
+      ${statusHTML}
+      ${linkHTML}
+      ${passo1}
+      ${passo2}
+      ${passo3}
+      ${apk}
+      <div class="card">
+        <h3>✅ O que funciona no app instalado</h3>
+        <p class="muted">
+          📷 Câmera e galeria com carimbo de data/hora · 💾 Dados salvos no aparelho (sem servidor) · 🌙 Modo escuro e tamanho de fonte ·
+          📄 Laudo em PDF pela opção “Salvar PDF” · 📱 Envio por WhatsApp e e-mail · 📴 Sem internet (com o arquivo sw.js do Passo 3).
+        </p>
+        <button class="btn secondary full" onclick="navigate('painel')">← Voltar ao Painel</button>
+      </div>
+    </div>
+  `;
+}
+applySettings();
+renderPainel();
+iniciarPWA();
+</script>
+<script>
+  const scriptSupabase = document.createElement('script');
+  scriptSupabase.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/@supabase/supabase-js@2';
+  
+  scriptSupabase.onload = async () => {
+    const SUPABASE_URL = 'https://' + 'tsafmxsvzlfdrkdcdafw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRzYWZteHN2emxmZHJrZGNkYWZ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NTUwNDIsImV4cCI6MjExMTUzMTA0Mn0.uk_EdEkWDwh65aglIjk20GERA7RfGVDw-8a8AJVlk-w';
+
+    window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    console.log("✅ Supabase pronto!");
+
+    // 1. Função que envia os dados para a nuvem
+    window.salvarNaNuvem = async function(dadosCompletos) {
+      if (!window.supabaseClient) return;
+      const { error } = await window.supabaseClient
+        .from('auditorias')
+        .upsert({ id: 1, dados: dadosCompletos });
+
+      if (error) {
+        console.error("❌ Erro ao salvar no Supabase:", error);
+      } else {
+        console.log("☁️ Dados sincronizados com o Supabase!");
+      }
+    };
+
+    // 2. Ao abrir o app, verifica se já existem dados salvos na nuvem
+    const { data, error } = await window.supabaseClient
+      .from('auditorias')
+      .select('dados')
+      .eq('id', 1)
+      .maybeSingle();
+
+    if (data && data.dados) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data.dados));
+      if (typeof db !== 'undefined') {
+        Object.assign(db, data.dados);
+        if (typeof renderPainel === 'function') renderPainel();
+      }
+      console.log("📥 Dados carregados da nuvem!");
+    }
+  };
+
+  document.head.appendChild(scriptSupabase);
+</script>
+
+</body>
+</html>
