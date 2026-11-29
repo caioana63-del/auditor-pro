@@ -1455,6 +1455,7 @@ function salvarPDFLaudo(id){
       }
     },150);
   };
+  if (window.enviarPDFParaSupabase) window.enviarPDFParaSupabase(auditoria);
   window.addEventListener("afterprint",aposImprimir,{once:true});
   window.print();
 }
@@ -2378,37 +2379,54 @@ renderPainel();
 iniciarPWA();
 </script>
 <script>
+  const scriptHtml2Pdf = document.createElement('script');
+  scriptHtml2Pdf.src = 'https://' + 'cdnjs.' + 'cloudflare.com' + '/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+  document.head.appendChild(scriptHtml2Pdf);
+
   const scriptSupabase = document.createElement('script');
-  scriptSupabase.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/@supabase/supabase-js@2';
+  scriptSupabase.src = 'https://' + 'cdn.' + 'jsdelivr.net' + '/npm/@supabase/supabase-js@2';
   
   scriptSupabase.onload = async () => {
     const SUPABASE_URL = 'https://' + 'tsafmxsvzlfdrkdcdafw.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRzYWZteHN2emxmZHJrZGNkYWZ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NTUwNDIsImV4cCI6MjExMTUzMTA0Mn0.uk_EdEkWDwh65aglIjk20GERA7RfGVDw-8a8AJVlk-w';
+    const SUPABASE_ANON_KEY = 'sb_publishable_QcmpUukIcqDEHuydw3SPpg_BXktOYjq';
 
     window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    console.log("✅ Supabase pronto!");
+    console.log("✅ Supabase pronto com suporte a PDF!");
 
-    // 1. Função que envia os dados para a nuvem
     window.salvarNaNuvem = async function(dadosCompletos) {
       if (!window.supabaseClient) return;
-      const { error } = await window.supabaseClient
-        .from('auditorias')
-        .upsert({ id: 1, dados: dadosCompletos });
+      const { error } = await window.supabaseClient.from('auditorias').upsert({ id: 1, dados: dadosCompletos });
+      if (!error) console.log("☁️ Dados sincronizados com o Supabase!");
+    };
 
-      if (error) {
-        console.error("❌ Erro ao salvar no Supabase:", error);
-      } else {
-        console.log("☁️ Dados sincronizados com o Supabase!");
+    window.enviarPDFParaSupabase = async function(auditoria) {
+      if (!window.supabaseClient) return;
+      if (typeof html2pdf === 'undefined') {
+        console.warn("⚠️ Biblioteca de PDF ainda carregando, tente novamente em 2 segundos.");
+        return;
+      }
+      try {
+        console.log("⏳ Gerando PDF para nuvem...");
+        const elementoRelatorio = document.querySelector('.report-sheet, .report, main') || document.body;
+        const nomeArquivo = `laudo_${auditoria.id}_${Date.now()}.pdf`;
+        
+        const pdfBlob = await html2pdf()
+          .set({ margin: 10, image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, useCORS: true } })
+          .from(elementoRelatorio)
+          .outputPdf('blob');
+
+        const { error } = await window.supabaseClient.storage
+          .from('laudos')
+          .upload(nomeArquivo, pdfBlob, { contentType: 'application/pdf', upsert: true });
+
+        if (error) console.error("❌ Erro ao subir PDF:", error);
+        else console.log("📄 PDF salvo no Supabase Storage:", nomeArquivo);
+      } catch (err) {
+        console.error("❌ Falha ao gerar PDF:", err);
       }
     };
 
-    // 2. Ao abrir o app, verifica se já existem dados salvos na nuvem
-    const { data, error } = await window.supabaseClient
-      .from('auditorias')
-      .select('dados')
-      .eq('id', 1)
-      .maybeSingle();
-
+    const { data } = await window.supabaseClient.from('auditorias').select('dados').eq('id', 1).maybeSingle();
     if (data && data.dados) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data.dados));
       if (typeof db !== 'undefined') {
