@@ -15,7 +15,7 @@
 <meta name="format-detection" content="telephone=no">
 <!-- manifest.json e ícones: se existirem na mesma pasta são usados; se não, o app gera tudo sozinho -->
 <link rel="manifest" id="manifestLink" href="manifest.json">
-<link rel="apple-touch-icon" id="appleIconLink" sizes="180x180" href="">
+<link rel="apple-touch-icon" id="appleIconLink" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" id="faviconLink" type="image/png" href="">
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 <script>
@@ -70,7 +70,9 @@
   try{
     const i180 = desenharIcone(180), i192 = desenharIcone(192), i512 = desenharIcone(512);
     window.__pwa.icones = {i180,i192,i512};
-    document.getElementById("appleIconLink").href = i180;
+    const iconeApple = new Image();
+    iconeApple.onerror = ()=>{document.getElementById("appleIconLink").href=i180;};
+    iconeApple.src = "apple-touch-icon.png";
     document.getElementById("faviconLink").href = i192;
     window.__pwa.manifestInline = function(){
       if(!/^https?:$/.test(location.protocol)) return null;
@@ -2476,6 +2478,24 @@ function renderConfig(){
         </div>
       </div>
       ${ehGerente() ? `
+        <div class="card no-print">
+          <h3>Preparação do Android</h3>
+          <p class="muted">Baixe os arquivos públicos de instalação em um único ZIP. Este pacote prepara o site para o PWABuilder; ele ainda não é um APK e não inclui dados de contas ou vistorias.</p>
+          <button class="btn full" onclick="baixarPacotePWA(this)">Baixar arquivos de instalação (.zip)</button>
+          <button class="btn secondary full" onclick="verificarPublicacaoPWA(this)">Verificar arquivos publicados</button>
+          <div id="pwaPublicationStatus" class="muted" style="margin-top:12px" role="status" aria-live="polite"></div>
+          <details style="margin-top:14px;font-size:13px;line-height:1.6">
+            <summary style="cursor:pointer;font-weight:700">Como publicar os arquivos no GitHub</summary>
+            <ol style="padding-left:20px;margin-top:10px">
+              <li>Extraia o ZIP no computador. Ele contém manifest.json, sw.js e três imagens PNG.</li>
+              <li>No repositório auditor-pro, abra Add file → Upload files.</li>
+              <li>Envie os cinco arquivos extraídos para a mesma pasta do index.html. Não envie o ZIP fechado e não exclua o index.html.</li>
+              <li>Clique em Commit changes, aguarde a publicação do GitHub Pages e volte para Verificar arquivos publicados.</li>
+            </ol>
+          </details>
+          <div class="actions"><a class="btn secondary" href="https://github.com/caioana63-del/auditor-pro/upload/main" target="_blank" rel="noopener">Enviar arquivos no GitHub</a><a class="btn secondary" href="https://www.pwabuilder.com/" target="_blank" rel="noopener">Abrir PWABuilder</a></div>
+          <p class="muted" style="margin-top:12px">No PWABuilder, informe o endereço público do site, não o endereço do repositório. Esta checagem confirma os arquivos básicos; a geração do APK e a assinatura são etapas posteriores.</p>
+        </div>
         <div class="card">
           <h3>Dados anteriores ao login</h3>
           <p class="muted">A antiga base compartilhada não é atribuída automaticamente a um funcionário. A base antiga do Supabase continua no painel do proprietário. Importe um backup somente depois de conferir a quem pertencem as vistorias.</p>
@@ -2599,10 +2619,13 @@ const MANIFEST_EXTERNO = JSON.stringify({
     {src:"./icon-512.png",sizes:"512x512",type:"image/png",purpose:"maskable"}
   ]
 },null,2);
-const SW_CODIGO = `/* Auditor Pró — Service Worker (modo offline)
-   Coloque este arquivo na MESMA pasta do index.html */
-const CACHE = "auditpro-cache-v1";
-const ARQUIVOS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+const SW_CODIGO = `/* Auditor Pro - cache da interface.
+   Login e sincronizacao ainda exigem internet.
+   Coloque este arquivo na mesma pasta do index.html. */
+const CACHE_PREFIX = "auditor-pro-" + new URL(self.registration.scope).pathname + "-";
+const CACHE = CACHE_PREFIX + "v2";
+const ARQUIVOS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const CAMINHOS = new Set(ARQUIVOS.map((arquivo) => new URL(arquivo, self.registration.scope).pathname));
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -2615,7 +2638,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((chaves) => Promise.all(chaves.filter((c) => c !== CACHE).map((c) => caches.delete(c))))
+      .then((chaves) => Promise.all(chaves.filter((c) => c.startsWith(CACHE_PREFIX) && c !== CACHE).map((c) => caches.delete(c))))
       .then(() => self.clients.claim())
   );
 });
@@ -2624,7 +2647,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.search || !CAMINHOS.has(url.pathname)) return;
   event.respondWith(
     fetch(req).then((resposta) => {
       if (resposta && resposta.ok) {
@@ -2735,6 +2758,110 @@ function baixarTodosArquivos(){
   setTimeout(baixarSW,500);
   setTimeout(()=>baixarIcone(192),1000);
   setTimeout(()=>baixarIcone(512),1500);
+}
+const ARQUIVOS_PUBLICACAO_PWA = ["manifest.json","sw.js","icon-192.png","icon-512.png","apple-touch-icon.png"];
+async function baixarPacotePWA(botao){
+  if(!ehGerente()) return;
+  const epoch=authState.epoch;
+  const area=document.getElementById("pwaPublicationStatus");
+  const rotulo=botao.textContent;
+  botao.disabled=true;
+  botao.textContent="Preparando arquivos...";
+  if(area) area.textContent="Gerando manifesto e ícones públicos. Nenhuma vistoria será incluída.";
+  try{
+    const icones=window.__pwa && window.__pwa.icones;
+    if(!icones) throw new Error("Não foi possível gerar os ícones. Reabra o app no Chrome, Edge ou Safari atualizado.");
+    await carregarBiblioteca("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js");
+    if(epoch!==authState.epoch || !ehGerente()) return;
+    const zip=new window.JSZip();
+    // Apenas arquivos estaticos: nunca serializar a pagina renderizada ou o banco local.
+    zip.file("manifest.json",MANIFEST_EXTERNO);
+    zip.file("sw.js",SW_CODIGO);
+    zip.file("icon-192.png",icones.i192.split(",")[1],{base64:true,compression:"STORE"});
+    zip.file("icon-512.png",icones.i512.split(",")[1],{base64:true,compression:"STORE"});
+    zip.file("apple-touch-icon.png",icones.i180.split(",")[1],{base64:true,compression:"STORE"});
+    const pacote=await zip.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:6}});
+    const conferido=await window.JSZip.loadAsync(pacote,{checkCRC32:true});
+    if(Object.keys(conferido.files).length!==ARQUIVOS_PUBLICACAO_PWA.length || ARQUIVOS_PUBLICACAO_PWA.some(nome=>!conferido.file(nome))){
+      throw new Error("O pacote não passou na conferência de arquivos. Tente gerar novamente.");
+    }
+    if(epoch!==authState.epoch || !ehGerente()) return;
+    baixarArquivo("auditor-pro-arquivos-pwa.zip",pacote);
+    if(area && area.isConnected) area.textContent="ZIP preparado e download iniciado. Extraia e envie os cinco arquivos ao GitHub, junto do index.html. Este ZIP ainda não é um APK.";
+  }catch(error){
+    if(epoch===authState.epoch && area && area.isConnected) area.textContent=erroLegivel(error);
+  }finally{
+    botao.disabled=false;
+    botao.textContent=rotulo;
+  }
+}
+async function verificarPublicacaoPWA(botao){
+  if(!ehGerente()) return;
+  const area=document.getElementById("pwaPublicationStatus");
+  if(!area) return;
+  if(!/^https?:$/.test(location.protocol) || !navigator.onLine){
+    area.textContent="Abra o site publicado em HTTPS e conecte-se à internet antes de verificar.";
+    return;
+  }
+  const epoch=authState.epoch;
+  const base=new URL("./",location.href);
+  const rotulo=botao.textContent;
+  botao.disabled=true;
+  botao.textContent="Verificando...";
+  area.textContent="Consultando os cinco arquivos no endereço publicado...";
+  try{
+    const resultados=await Promise.all(ARQUIVOS_PUBLICACAO_PWA.map(async nome=>{
+      const url=new URL(nome,base);
+      const controller=new AbortController();
+      const limite=setTimeout(()=>controller.abort(),12000);
+      try{
+        const resposta=await fetch(url.href,{cache:"no-store",credentials:"omit",signal:controller.signal});
+        if(!resposta.ok) return {nome,url:url.href,ok:false};
+        const tipo=(resposta.headers.get("content-type") || "").toLowerCase();
+        if(tipo.includes("text/html")) return {nome,url:url.href,ok:false};
+        if(nome==="manifest.json"){
+          const manifesto=await resposta.json();
+          const inicio=new URL(manifesto.start_url,url);
+          const ok=!!(manifesto.name || manifesto.short_name)
+            && typeof manifesto.start_url==="string" && inicio.origin===base.origin
+            && inicio.pathname.startsWith(base.pathname)
+            && ["standalone","fullscreen","minimal-ui"].includes(manifesto.display)
+            && Array.isArray(manifesto.icons)
+            && manifesto.icons.some(icone=>icone.sizes==="192x192")
+            && manifesto.icons.some(icone=>icone.sizes==="512x512");
+          return {nome,url:url.href,ok};
+        }
+        if(nome.endsWith(".png")){
+          const bytes=await resposta.arrayBuffer();
+          const esperado=nome==="icon-512.png"?512:nome==="icon-192.png"?192:180;
+          const view=new DataView(bytes);
+          const ok=bytes.byteLength>=24 && view.getUint32(0)===0x89504e47
+            && view.getUint32(4)===0x0d0a1a0a && view.getUint32(16)===esperado && view.getUint32(20)===esperado;
+          return {nome,url:url.href,ok};
+        }
+        const texto=await resposta.text();
+        const javascript=tipo.includes("javascript") || tipo.includes("ecmascript");
+        return {nome,url:url.href,ok:javascript && (texto.includes('self.addEventListener("fetch"') || texto.includes("self.addEventListener('fetch'"))};
+      }catch(error){return {nome,url:url.href,ok:false};}
+      finally{clearTimeout(limite);}
+    }));
+    if(epoch!==authState.epoch || !area.isConnected) return;
+    const completos=resultados.every(resultado=>resultado.ok);
+    area.innerHTML=`<b>${completos?"Arquivos básicos encontrados.":"Ainda há arquivos ausentes ou inválidos."}</b>
+      <ul style="margin-top:8px;list-style:none;padding:0">
+        ${resultados.map(resultado=>`<li style="margin-top:5px"><a href="${esc(resultado.url)}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(resultado.nome)}</a>: ${resultado.ok?"encontrado e conferido":"verifique a publicação"}</li>`).join("")}
+      </ul>
+      <p style="margin-top:10px">${completos?"Agora abra o PWABuilder e informe este endereço:":"Envie os arquivos extraídos à mesma pasta do index.html e aguarde a publicação. Endereço consultado:"}<br><b>${esc(base.href)}</b></p>
+      <p style="margin-top:8px">Esta checagem não compila um APK nem valida a assinatura Android. A análise final é feita pelo PWABuilder.</p>`;
+    if(completos){
+      document.getElementById("manifestLink").href=new URL("manifest.json",base).href;
+      document.getElementById("appleIconLink").href=new URL("apple-touch-icon.png",base).href;
+      iniciarPWA();
+    }
+  }finally{
+    botao.disabled=false;
+    botao.textContent=rotulo;
+  }
 }
 function passos(lista){
   return `<ol class="steps">${lista.map(p=>`<li><span class="step-num"></span><div>${p}</div></li>`).join("")}</ol>`;
