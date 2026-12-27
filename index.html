@@ -906,7 +906,29 @@
             return;
           }
 
-          okText.textContent = 'Obrigado, ' + nome.split(' ')[0] + '! Seu interesse em “' + interesse + '” para a empresa ' + empresa + ' foi registrado. Entraremos em contato pelo canal informado para dar o próximo passo.';
+          // Registra o interesse no Supabase (sem bloquear se falhar)
+          try {
+            fetch('https://tsafmxsvzlfdrkdcdafw.supabase.co/rest/v1/interesses_landing', {
+              method: 'POST',
+              headers: {
+                'apikey': 'sb_publishable_QcmpUukIcqDEHuydw3SPpg_BXktOYjq',
+                'Authorization': 'Bearer sb_publishable_QcmpUukIcqDEHuydw3SPpg_BXktOYjq',
+                'Content-Type': 'application/json',
+                'Prefer': 'return=minimal'
+              },
+              body: JSON.stringify({ nome: nome, empresa: empresa, contato: contato, interesse: interesse })
+            }).catch(function () {});
+          } catch (err) {}
+
+          // Abre o WhatsApp comercial com a mensagem pronta
+          var mensagem = 'Olá! Vim pela página do RossAudit e quero conhecer melhor.\n\n'
+            + 'Nome: ' + nome + '\n'
+            + 'Empresa: ' + empresa + '\n'
+            + 'Contato: ' + contato + '\n'
+            + 'Interesse: ' + interesse;
+          window.open('https://wa.me/5521969085604?text=' + encodeURIComponent(mensagem), '_blank');
+
+          okText.textContent = 'Obrigado, ' + nome.split(' ')[0] + '! Seu interesse em “' + interesse + '” para a empresa ' + empresa + ' foi registrado. Abrimos o WhatsApp para você concluir o contato com a nossa equipe.';
           fields.style.display = 'none';
           ok.classList.add('show');
           ok.scrollIntoView({ block: 'center', behavior: 'smooth' });
