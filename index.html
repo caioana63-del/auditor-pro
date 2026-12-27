@@ -368,6 +368,18 @@
         html { scroll-behavior: auto; }
         .btn { transition: none; }
       }
+
+      /* Animação ao rolar (scroll reveal): o estado escondido só é aplicado via JS */
+      .reveal {
+        opacity: 0;
+        transform: translateY(24px);
+        transition: opacity 0.6s ease, transform 0.6s ease;
+      }
+      .reveal.is-visible { opacity: 1; transform: none; }
+      .reveal.reveal-instant { transition: none; }
+      @media (prefers-reduced-motion: reduce) {
+        .reveal { opacity: 1; transform: none; transition: none; }
+      }
     </style>
   </head>
   <body>
@@ -949,6 +961,73 @@
             document.getElementById('f-interesse').value = 'Conhecer os planos';
           });
         });
+      })();
+    </script>
+
+    <script>
+      // Animação ao rolar: blocos aparecem suavemente ao entrar na tela.
+      // Sem JS, sem IntersectionObserver ou com movimento reduzido, nada fica escondido.
+      (function () {
+        try {
+          var movimentoReduzido = window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (movimentoReduzido || !('IntersectionObserver' in window)) return;
+
+          var seletores = [
+            '.hero-in > div',
+            'main section .sec-head',
+            '.pain', '.pain-quote',
+            '.pillar',
+            '.aud', '.audit-box', '.audience .closing',
+            '.step',
+            '.diff',
+            '.balance > div',
+            '.segment',
+            '.plan', '.plans-note',
+            '.pilot > div',
+            '.cta-copy', 'form.interest',
+            '.foot-in'
+          ];
+          var elementos = Array.prototype.slice.call(
+            document.querySelectorAll(seletores.join(','))
+          );
+          if (!elementos.length) return;
+
+          // Pequeno atraso escalonado entre cartões irmãos
+          var pais = [], contadores = [];
+          elementos.forEach(function (el) {
+            var i = pais.indexOf(el.parentElement);
+            if (i === -1) { pais.push(el.parentElement); contadores.push(0); i = pais.length - 1; }
+            var ordem = contadores[i]++;
+            if (ordem > 0) el.style.transitionDelay = (Math.min(ordem, 5) * 70) + 'ms';
+          });
+
+          var observador = new IntersectionObserver(function (entradas) {
+            entradas.forEach(function (entrada) {
+              if (entrada.isIntersecting) {
+                entrada.target.classList.add('is-visible');
+                observador.unobserve(entrada.target);
+              }
+            });
+          }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+
+          elementos.forEach(function (el) {
+            el.classList.add('reveal');
+            var posicao = el.getBoundingClientRect();
+            if (posicao.top < window.innerHeight && posicao.bottom > 0) {
+              // Já está na tela ao abrir: aparece de imediato, sem esperar rolagem
+              el.classList.add('reveal-instant', 'is-visible');
+            } else {
+              observador.observe(el);
+            }
+          });
+        } catch (erro) {
+          // Qualquer falha: mostra tudo, nenhum conteúdo fica escondido
+          document.querySelectorAll('.reveal').forEach(function (el) {
+            el.classList.remove('reveal', 'is-visible', 'reveal-instant');
+            el.style.transitionDelay = '';
+          });
+        }
       })();
     </script>
   </body>
